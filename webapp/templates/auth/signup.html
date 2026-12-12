@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Create an account{% endblock %}
+{% block body %}
+<div class="auth">
+  {% include "auth/_brand.html" %}
+  <div class="form-side" style="position:relative">
+    <a class="back" href="{{ url_for('landing') }}">← Back to the site</a>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="kicker">Start in two minutes</span>
+      <h2>Create your account</h2>
+      <p class="lead">One account, as many monitoring projects as you need.</p>
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+      {% endwith %}
+      <div class="field"><label class="lbl" for="name">Full name</label>
+        <input type="text" id="name" name="name" value="{{ form.name }}" required autofocus></div>
+      <div class="field"><label class="lbl" for="email">Work email</label>
+        <input type="email" id="email" name="email" value="{{ form.email }}" required></div>
+      <div class="field"><label class="lbl" for="password">Password</label>
+        <input type="password" id="password" name="password" minlength="8" required>
+        <div class="hint">At least 8 characters. Stored as a salted hash, never in clear.</div></div>
+      <button class="btn primary lg" style="width:100%">Create account</button>
+      <p class="switch">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/threads.js') }}"></script>{% endblock %}

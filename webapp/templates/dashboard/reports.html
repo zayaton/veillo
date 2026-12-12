@@ -1,0 +1,133 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, icon, senti %}
+{% block heading %}Reports{% endblock %}
+{% block subheading %}{{ rep.freq_label }} reports: each indicator you follow, compared with the previous {{ 'day' if rep.freq == 'daily' else 'week' }}{% endblock %}
+{% block content %}
+{% set m = rep.monitoring %}
+<div class="mon-bar">
+  <span class="mon-dot {{ 'live' if m.collect in ['daily', 'weekly'] and not m.paused else '' }}"></span>
+  <div class="mon-t">
+    {% if m.collect in ['daily', 'weekly'] %}
+      <b>Continuous monitoring {{ 'paused' if m.paused else 'on' }}</b>
+      <span>Updates {{ 'every day' if m.collect == 'daily' else 'every week' }}{% if m.next_run_at and not m.paused %} · next update {{ m.next_run_at|date('%d %b, %H:%M') }} UTC{% endif %}
+        · {{ p.runs|length }} update{{ 's' if p.runs|length != 1 }} so far</span>
+    {% else %}
+      <b>One-off analysis</b><span>Turn on continuous collection to keep the reports up to date automatically.</span>
+    {% endif %}
+  </div>
+  <div class="mon-a">
+    {% if m.collect in ['daily', 'weekly'] %}
+    <form method="post" action="{{ url_for('projects.monitoring_toggle', pid=p._id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="paused" value="{{ '0' if m.paused else '1' }}">
+      <button class="btn sm">{{ 'Resume' if m.paused else 'Pause' }}</button>
+    </form>
+    {% endif %}
+    <a class="btn sm" href="{{ url_for('projects.indicators_page', pid=p._id) }}">{{ icon('gear') }} What we follow &amp; how often</a>
+  </div>
+</div>
+
+{% if not rep.report %}
+<div class="panel"><div class="empty"><b>No report yet</b>
+  Reports are written at each update. Click <b>Update now</b> above and the past {{ 'days' if rep.freq == 'daily' else 'weeks' }} will be filled in from the dated news.</div></div>
+{% else %}
+{% set r = rep.report %}
+<div class="rep-grid">
+  <nav class="panel rep-list">
+    <div class="ph"><h3>{{ rep.freq_label }}</h3><span class="sub">{{ rep.reports|length }}</span></div>
+    {% for x in rep.reports %}
+    <a href="{{ url_for('dashboard.reports', pid=p._id, period=x.period_start) }}" class="{{ 'on' if x.period_start == r.period_start }}">
+      <span>{{ x.label }}</span>
+      <em>{{ (x.totals.documents or 0)|num }} articles{% if not x.complete %} · <i>in progress</i>{% endif %}</em>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="stack" style="min-width:0">
+    <div class="panel rep-head">
+      <div>
+        <div class="rep-kicker">{{ rep.freq_label }} report{% if not r.complete %} <span class="pill running">in progress</span>{% else %} <span class="pill done">complete</span>{% endif %}</div>
+        <h2>{{ r.label }}</h2>
+        <div class="rep-meta">{{ (r.totals.documents or 0)|num }} new articles and pages · {{ (r.totals.news or 0)|num }} news ·
+          overall tone {{ senti(r.totals.avg_sentiment) }} · updated {{ r.generated_at|date('%d %b %Y, %H:%M') }}</div>
+      </div>
+      <div class="rep-dl">
+        <a class="btn" href="{{ url_for('exports.report_pdf', pid=p._id, period=r.period_start) }}"><span class="ext pdf">PDF</span> Report</a>
+        <a class="btn" href="{{ url_for('exports.report_csv', pid=p._id, period=r.period_start) }}"><span class="ext csv">CSV</span> The numbers</a>
+      </div>
+    </div>
+
+    <div class="grid g-12">
+      <div class="panel">
+        <div class="ph"><h3>What changed</h3><span class="sub">vs the previous {{ 'day' if rep.freq == 'daily' else 'week' }}</span></div>
+        {% if rep.highlights %}
+        <ul class="hl-list">{% for h in rep.highlights %}<li class="{{ h.dir }}">{{ h.text }}</li>{% endfor %}</ul>
+        {% else %}<div class="empty">No significant move on your indicators in this period.</div>{% endif %}
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Your alerts</h3><span class="sub">the limits you set, checked on this period</span></div>
+        {% if rep.alerts %}
+        {% for a in rep.alerts %}
+        <div class="alert-row" style="grid-template-columns:80px minmax(0,1fr)"><span class="pill {{ a.severity }}">{{ a.severity }}</span><span class="msg">{{ a.message }}</span></div>
+        {% endfor %}
+        {% else %}<div class="empty">Nothing crossed your limits. <a href="{{ url_for('projects.indicators_page', pid=p._id) }}">Set limits</a></div>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h3>Your indicators</h3><span class="sub">this period · change since the one before · trend over the last {{ rep.periods }} {{ 'days' if rep.freq == 'daily' else 'weeks' }}</span></div>
+      <div class="pb flush">
+        <table class="data ind-table">
+          <thead><tr><th>What we follow</th>
+            {% for e in entities %}<th class="num">{{ ent(e, colors, company) }}</th>{% endfor %}
+            <th>Trend</th></tr></thead>
+          <tbody>
+          {% for row in rep.rows %}
+          <tr>
+            <td class="wrap"><b>{{ row.ind.label }}</b><span class="ind-f">{{ row.ind.formula }}</span></td>
+            {% for c in row.cells %}
+            <td class="num"><span class="iv">{{ c.text }}</span><span class="idelta {{ c.dir }}">{{ c.delta }}</span></td>
+            {% endfor %}
+            <td>{% if row.spark %}<svg class="spark-svg" viewBox="0 0 132 30" width="132" height="30">
+              {% for l in row.spark %}<polyline points="{{ l.points }}" fill="none" stroke="{{ l.color }}" stroke-width="{{ 2 if l.entity == company else 1.3 }}" stroke-linejoin="round"/>{% endfor %}
+            </svg>{% else %}<span class="muted small">–</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="pf">Only what is new in the period is counted. Prices compare each product with its price at the previous update.</div>
+    </div>
+
+    <div class="grid g-3">
+      <div class="panel">
+        <div class="ph"><h3>Words on the rise</h3><span class="sub">compared with the period before</span></div>
+        <div class="pb">{% if r.keywords %}{% for k in r.keywords %}<span class="tag">{{ k.keyword }}<b>{{ k.prev }}→{{ k.n }}</b></span>{% endfor %}
+          {% else %}<span class="muted small">Not enough dated articles in this period.</span>{% endif %}</div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Price moves</h3><span class="sub">from the price history</span></div>
+        {% if r.price_moves %}
+        <div class="pb flush"><table class="data">
+          {% for mv in r.price_moves[:8] %}
+          <tr><td class="wrap small"><a href="{{ mv.url }}" target="_blank" rel="noopener">{{ mv.product_name|truncate(38) }}</a><span class="ind-f">{{ mv.entity }}</span></td>
+            <td class="num small">{{ mv.prev_price }} → {{ mv.price }}</td>
+            <td class="num small" style="color:{{ 'var(--bad)' if mv.change_pct < 0 else 'var(--good)' }}">{{ '%+.1f'|format(mv.change_pct) }}%</td></tr>
+          {% endfor %}
+        </table></div>
+        {% else %}<div class="pb"><span class="muted small">No price changed in this period{{ ' (prices need at least two updates)' if p.runs|length < 2 }}.</span></div>{% endif %}
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Headlines</h3><span class="sub">the most positive and negative of the period</span></div>
+        {% if r.headlines %}
+        {% for h in r.headlines %}
+        <div class="doc-item"><a href="{{ h.url }}" target="_blank" rel="noopener" class="small" style="color:var(--text);font-weight:500">{{ h.title|truncate(90) }}</a>
+          <div class="meta"><span class="pill {{ h.sentiment_label }}">{{ h.sentiment_label }}</span>{{ h.news_source or type_names.get(h.source_type, h.source_type) }} · {{ h.published_at|date('%d %b') }}</div></div>
+        {% endfor %}
+        {% else %}<div class="pb"><span class="muted small">No dated article in this period.</span></div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

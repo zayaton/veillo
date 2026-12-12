@@ -1,0 +1,91 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, senti, tip %}
+{% block heading %}Trends{% endblock %}
+{% block subheading %}How the conversation changes: how much, how people feel, and what's new.{% endblock %}
+{% block content %}
+<div class="chips" style="margin-bottom:12px">
+  {% for e in entities %}<span class="chip" data-entity="{{ e }}"><i style="background:{{ colors[e] }}"></i>{{ e }}</span>{% endfor %}
+</div>
+<div class="grid g-2" style="margin-bottom:16px">
+  <div class="panel">
+    <div class="ph"><h3>How often each brand is cited, week by week</h3>{{ tip('Only articles and posts with a known publication date.') }}</div>
+    <div class="pb"><div class="chart-box"><canvas id="ch-mentions"></canvas></div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>What people think, over time</h3>{{ tip('From −100 (all negative) to +100 (all positive), smoothed over 4 weeks.') }}</div>
+    <div class="pb"><div class="chart-box"><canvas id="ch-sentiment"></canvas></div></div>
+  </div>
+</div>
+
+<div class="grid g-12" style="margin-bottom:16px;align-items:start">
+  <div class="panel">
+    <div class="ph"><h3>Words on the rise</h3>{{ tip('Words used much more in the last 30 days than in the 30 days before.') }}</div>
+    <div class="pb flush t-scroll">
+      <table class="data sortable">
+        <thead><tr><th>Word</th><th class="num">Month before</th><th class="num">Last 30 days</th><th class="num">Change</th></tr></thead>
+        <tbody>
+        {% for r in (R.rising_keywords or [])[:25] %}
+          <tr><td>{{ r.keyword }}</td><td class="num">{{ r.prev_count }}</td><td class="num">{{ r.count }}</td>
+            <td class="num" data-v="{{ r.growth }}"><span class="delta {{ 'up' if r.growth > 0 else 'down' if r.growth < 0 }}">{{ '%+.0f'|format(100 * r.growth) }}%</span></td></tr>
+        {% else %}<tr><td colspan="4" class="muted">Not enough dated articles in the last 2 months.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>Who is gaining attention</h3>{{ tip('Is each brand talked about more or less week after week? A sudden peak = last week was far above its usual level.') }}</div>
+    <div class="pb flush">
+      <table class="data sortable">
+        <thead><tr><th>Brand</th><th class="num">Change per week</th><th class="num">Last week</th><th>Signal</th></tr></thead>
+        <tbody>
+        {% for t in R.trends or [] %}
+          <tr data-row-entity="{{ t.entity }}"><td>{{ ent(t.entity, colors, company) }}</td>
+            <td class="num" data-v="{{ t.slope or 0 }}">{% if t.slope is not none %}<span class="delta {{ 'up' if t.slope > 0 else 'down' if t.slope < 0 }}">{{ '%+.1f'|format(t.slope) }} articles</span>{% else %}–{% endif %}</td>
+            <td class="num">{{ t.last_count }} article{{ 's' if t.last_count != 1 }}</td>
+            <td>{% if t.spike %}<span class="pill warn">sudden peak</span>{% elif t.slope and t.slope > 0.3 %}<span class="pill good">growing</span>{% elif t.slope and t.slope < -0.3 %}<span class="pill bad">slowing down</span>{% else %}<span class="pill neutral">stable</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% set ent_topics = {} %}{% for t in R.topics or [] %}{% set _ = ent_topics.update({(t.entity ~ '|' ~ t.topic): t}) %}{% endfor %}
+{% set maxdocs = ((R.topics or [{'docs': 1}])|map(attribute='docs')|max) or 1 %}
+<div class="grid g-2">
+  <div class="panel">
+    <div class="ph"><h3>What each brand is talked about for</h3>{{ tip('Number of articles and posts per subject. Darker = more.') }}</div>
+    <div class="pb flush t-scroll">
+      <table class="data heat">
+        <thead><tr><th>Subject</th>{% for e in entities %}<th class="right">{{ e }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for key, label in topics_labels.items() %}
+          <tr><td>{{ label }}</td>
+          {% for e in entities %}{% set c = ent_topics.get(e ~ '|' ~ key) %}
+            <td class="h" style="background:{{ 'rgba(47,111,219,%.2f)'|format(0.08 + 0.6 * c.docs / maxdocs) if c else 'transparent' }};color:{{ '#fff' if c and c.docs / maxdocs > 0.55 else 'inherit' }}">{{ c.docs if c else '·' }}</td>
+          {% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>What people like and dislike</h3>{{ tip('Things people talk about (e.g. “customer service”, “delivery time”) and how they feel about them, from −100 to +100.') }}</div>
+    {% set am = {} %}{% set aspects = [] %}
+    {% for a in R.aspect_matrix or [] %}{% set _ = am.update({(a.entity ~ '|' ~ a.aspect): a}) %}{% if a.aspect not in aspects %}{% set _ = aspects.append(a.aspect) %}{% endif %}{% endfor %}
+    <div class="pb flush t-scroll">
+      <table class="data heat">
+        <thead><tr><th>About</th>{% for e in entities %}<th class="right">{{ e }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for asp in aspects[:20] %}
+          <tr><td>{{ asp }}</td>
+          {% for e in entities %}{% set c = am.get(e ~ '|' ~ asp) %}
+            <td class="h" title="{{ c.docs ~ ' articles' if c }}" style="background:{% if c %}{{ 'rgba(18,138,108,%.2f)'|format(0.1 + [c.avg_sentiment, 1]|min * 0.7) if c.avg_sentiment > 0 else 'rgba(207,59,43,%.2f)'|format(0.1 + [-c.avg_sentiment, 1]|min * 0.7) }}{% else %}transparent{% endif %}">{{ '%+d'|format((100 * c.avg_sentiment)|round|int) if c else '·' }}</td>
+          {% endfor %}</tr>
+        {% else %}<tr><td colspan="{{ entities|length + 1 }}" class="muted">Nothing comes up often enough yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

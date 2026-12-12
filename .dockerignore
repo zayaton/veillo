@@ -1,0 +1,5 @@
+node_modules
+.git
+training/datasets
+__pycache__
+.env

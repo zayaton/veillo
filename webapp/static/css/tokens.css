@@ -1,0 +1,79 @@
+/* Veillo design tokens: every colour, font and size of the interface lives here.
+   Change a value here and it changes everywhere.
+
+   Direction: an EDITORIAL intelligence tool, not a generic SaaS template.
+     - warm paper canvas + white sheets with hairline borders, almost square corners
+     - ink-black primary actions, ONE warm accent (vermilion) reserved for "you" and key moments
+     - Clash Display for titles and key numbers (confident, compact), Satoshi for everything else
+     - no gradients, no glass, no big rounded cards: density and hierarchy do the work (Semrush-like) */
+
+@font-face { font-family: "Satoshi"; src: url("../fonts/satoshi-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Satoshi"; src: url("../fonts/satoshi-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Satoshi"; src: url("../fonts/satoshi-700.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "Clash"; src: url("../fonts/clash-display-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Clash"; src: url("../fonts/clash-display-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Clash"; src: url("../fonts/clash-display-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  /* type */
+  --font: "Satoshi", "Segoe UI", system-ui, sans-serif;
+  --display: "Clash", "Satoshi", "Segoe UI", sans-serif;   /* titles and big numbers */
+  --mono: "Satoshi", "Segoe UI", system-ui, sans-serif;      /* numbers: same face, tabular figures */
+  --code: ui-monospace, "Cascadia Mono", Consolas, monospace; /* only the live log */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 26px;
+  --fs-title: 34px;          /* page titles (Clash Display) */
+  --fs-kpi: 30px;
+
+  /* surfaces */
+  --canvas: #F3F1EC;          /* warm paper */
+  --panel: #FFFFFF;
+  --panel-sunken: #F8F7F3;
+  --hover: #FAF9F6;
+  --line: #E4E0D7;
+  --line-soft: #EFECE5;
+  --line-strong: #CEC9BE;
+  --side: #F3F1EC;
+  --ink: #121318;             /* top bar, primary buttons, tooltips */
+  --ink-2: #23252D;
+  --ink-line: #2E313A;
+
+  /* text */
+  --text: #16171C;
+  --text-2: #4A4C55;
+  --text-3: #85868E;
+  --text-inv: #ECEBE7;
+  --link: #1F5FCC;
+
+  /* brand + data */
+  --accent: #E4572E;          /* vermilion: the expert's company, the single key action */
+  --accent-hover: #C9461F;
+  --accent-soft: #FBE9E2;
+  --blue: #2F6FDB;
+  --good: #11855F;
+  --good-soft: #E1F2EA;
+  --bad: #CC3A2A;
+  --bad-soft: #FAE6E2;
+  --warn: #A86F12;
+  --warn-soft: #F8EED9;
+  --info: #2F6FDB;
+  --info-soft: #E5EDFA;
+  --neutral: #9A9BA2;
+  --neutral-soft: #EEECE6;
+
+  /* geometry */
+  --r-sm: 2px;
+  --r-md: 3px;
+  --r-lg: 4px;
+  --side-w: 224px;
+  --top-h: 50px;
+  --row-h: 38px;
+  --gap: 16px;
+  --shadow-pop: 0 10px 30px rgba(18, 19, 24, .14), 0 1px 3px rgba(18, 19, 24, .08);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}What we follow · {{ p.name }}{% endblock %}
+{% block crumbs %}<span>/</span><b>{{ p.name }}</b><span>/</span><span>What we follow</span>{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% set first_time = not p.runs %}
+{% set unit_hint = {'count': '', 'ratio': '%', 'pct': '%', 'score': '(−100 … +100)', 'index': '(you = 100)', 'money': ''} %}
+{% block main %}
+<div style="max-width:1260px;margin:0 auto">
+<div class="page-head">
+  <div class="t"><h1>What should Veillo measure?</h1>
+    <p>{% if first_time %}Step 3 of 3. {% endif %}Pick what you want to follow, week after week. We suggest a few based on your goal, and explain why.</p></div>
+  <div class="actions">
+    <a class="btn ghost" href="{{ url_for('projects.urls', pid=p._id) }}">← Where we look</a>
+    {% if not first_time %}<a class="btn ghost" href="{{ url_for('dashboard.reports', pid=p._id) }}">Back to reports</a>{% endif %}
+  </div>
+</div>
+
+<form method="post" id="ind-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="grid g-21" style="align-items:start">
+  <div class="stack">
+    <div class="panel">
+      <div class="ph"><h3>Your objectives</h3><span class="sub">from step 1 (and words found in your goal / context)</span>
+        <span class="grow"></span><a class="btn sm ghost" href="{{ url_for('projects.edit_project', pid=p._id) }}">Edit</a></div>
+      <div class="pb">
+        <div class="chips">
+          {% for k, label in objectives.items() %}
+          <span class="obj-chip {{ 'on' if k in active_objectives }}">{{ label }}</span>
+          {% endfor %}
+        </div>
+        {% if p.goal %}<p class="ind-goal"><b>Goal</b> {{ p.goal }}</p>{% endif %}
+        {% if p.context %}<p class="ind-goal"><b>Context</b> {{ p.context }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel" id="ai-box">
+      <div class="ph"><h3>Suggestion</h3><span class="sub" id="ai-status"><span class="spin-sm"></span> Reading your goal<span class="loading-dots"></span></span>
+        <span class="grow"></span>
+        <button type="button" class="btn sm" id="ai-apply" disabled>Apply suggestion</button>
+        <button type="button" class="btn sm ghost" id="ai-refresh" title="Get a new suggestion">Ask again</button></div>
+    </div>
+
+    {% for src, title, sub in [('text', 'From what is written', 'the news, posts and web pages of the period'),
+                               ('price', 'From the prices', 'every product price we saw, update after update')] %}
+    <div class="panel">
+      <div class="ph"><h3>{{ title }}</h3><span class="sub">{{ sub }}</span></div>
+      <div class="pb flush">
+        {% for ind in catalogue if ind.source == src %}
+        {% set c = chosen.get(ind.id) %}
+        {% set on = (c is not none) if chosen else (ind.id in rules['items']|map(attribute='id')|list) %}
+        {% set al = c.alert if c and c.alert else none %}
+        <div class="ind-row {{ 'on' if on }}" data-id="{{ ind.id }}">
+          <label class="ind-check"><input type="checkbox" name="ind" value="{{ ind.id }}" {{ 'checked' if on }}></label>
+          <div class="ind-main">
+            <div class="ind-name">{{ ind.label }}
+              <span class="ind-badge hidden">Suggested</span>
+              {% if ind.better == 'up' %}<span class="ind-dir" title="Higher is better for you">↑ better</span>
+              {% elif ind.better == 'down' %}<span class="ind-dir bad" title="Higher is worse for you">↑ worse</span>{% endif %}
+            </div>
+            <div class="ind-formula">{{ ind.formula }}</div>
+            <div class="ind-why hidden"></div>
+          </div>
+          <div class="ind-alert">
+            <label class="check small"><input type="checkbox" name="alert_on_{{ ind.id }}" {{ 'checked' if al }}> Alert if</label>
+            <select name="alert_op_{{ ind.id }}">
+              <option value="below" {{ 'selected' if (al.op if al else (ind.alert[0] if ind.alert else 'above')) == 'below' }}>below</option>
+              <option value="above" {{ 'selected' if (al.op if al else (ind.alert[0] if ind.alert else 'above')) == 'above' }}>above</option>
+            </select>
+            <input type="number" step="any" name="alert_val_{{ ind.id }}" value="{{ al.value if al else (ind.alert[1] if ind.alert else '') }}">
+            <span class="muted small">{{ unit_hint[ind.unit] }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="stack" style="position:sticky;top:64px">
+    <div class="panel">
+      <div class="ph"><h3>Continuous monitoring</h3></div>
+      <div class="pb">
+        <label class="lbl">Look for news</label>
+        <div class="seg seg-full">
+          {% for k, label in collect_freqs.items() %}
+          <label><input type="radio" name="collect" value="{{ k }}" {{ 'checked' if (monitoring.collect or 'daily') == k }}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <p class="hint">Each update only adds what is new: new articles, changed pages, today's prices.</p>
+        <label class="lbl" style="margin-top:14px">Reports</label>
+        <div class="seg seg-full">
+          {% for k, label in report_freqs.items() %}
+          <label><input type="radio" name="report" value="{{ k }}" {{ 'checked' if (monitoring.report or 'weekly') == k }}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <p class="hint">Each report compares everything you follow with the period before. The first one also fills in past weeks from dated news.</p>
+        <div class="sum-line" style="margin-top:10px"><span>Things you follow</span><b id="n-chosen">0</b></div>
+        <div class="sum-line"><span>Alerts set</span><b id="n-alerts">0</b></div>
+        <div class="sum-line" style="border:0"><span>Websites</span><b>{{ (p.urls|selectattr('selected')|list|length) if p.urls else 0 }}</b></div>
+        {% if first_time %}
+        <button class="btn primary lg" style="width:100%;margin-top:12px" name="action" value="run">{{ icon('play') }} Launch analysis</button>
+        {% else %}
+        <button class="btn primary lg" style="width:100%;margin-top:12px" name="action" value="save">Save</button>
+        <button class="btn" style="width:100%;margin-top:8px" name="action" value="run">{{ icon('play') }} Save &amp; collect now</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('ind-form');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.ind-row'));
+  var touched = false, suggestion = null;
+  var hasSaved = {{ 'true' if chosen else 'false' }};
+  var rules = {{ rules['items']|tojson }};
+
+  function count() {
+    var n = 0, a = 0;
+    rows.forEach(function (r) {
+      var on = r.querySelector('input[name=ind]').checked;
+      r.classList.toggle('on', on);
+      if (on) { n++; if (r.querySelector('input[name^=alert_on_]').checked) a++; }
+    });
+    document.getElementById('n-chosen').textContent = n;
+    document.getElementById('n-alerts').textContent = a;
+  }
+  function mark(items, source) {
+    var byId = {};
+    items.forEach(function (it, i) { byId[it.id] = it; byId[it.id].rank = i + 1; });
+    rows.forEach(function (r) {
+      var it = byId[r.dataset.id];
+      var badge = r.querySelector('.ind-badge'), why = r.querySelector('.ind-why');
+      badge.classList.toggle('hidden', !it);
+      why.classList.toggle('hidden', !it || !it.why);
+      if (it) { badge.textContent = 'Suggested #' + it.rank; why.textContent = it.why || ''; }
+    });
+  }
+  function apply(items) {
+    var ids = items.map(function (x) { return x.id; });
+    rows.forEach(function (r) { r.querySelector('input[name=ind]').checked = ids.indexOf(r.dataset.id) > -1; });
+    count();
+  }
+  function load(refresh) {
+    var st = document.getElementById('ai-status');
+    st.innerHTML = '<span class="spin-sm"></span> Reading your goal<span class="loading-dots"></span>';
+    document.getElementById('ai-apply').disabled = true;
+    fetch("{{ url_for('projects.indicators_suggest', pid=p._id) }}" + (refresh ? '?refresh=1' : ''))
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        suggestion = s;
+        mark(s.items, s.source);
+        st.textContent = s.source === 'groq'
+          ? s.items.length + ' picked for your goal'
+          : 'Our usual picks for this kind of goal';
+        document.getElementById('ai-apply').disabled = false;
+        if (!hasSaved && !touched) apply(s.items);
+      })
+      .catch(function () { st.textContent = 'Our usual picks for this kind of goal'; mark(rules, 'rules'); });
+  }
+  form.addEventListener('change', function (e) { if (e.target.name === 'ind') touched = true; count(); });
+  document.getElementById('ai-apply').onclick = function () { if (suggestion) apply(suggestion.items); };
+  document.getElementById('ai-refresh').onclick = function () { load(true); };
+  mark(rules, 'rules');
+  count();
+  load(false);
+})();
+</script>
+{% endblock %}

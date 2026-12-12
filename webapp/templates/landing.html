@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Know what your competitors are doing{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+{% block body %}
+<div class="lp">
+
+<header class="lp-nav">
+  <a class="wordmark" href="{{ url_for('landing') }}">Veillo<i></i></a>
+  <nav>
+    <a href="#what">What you get</a>
+    <a href="#how">How it works</a>
+    <a href="#where">Where we look</a>
+  </nav>
+  <div class="spacer"></div>
+  {% if current_user.is_authenticated %}
+    <a class="btn accent" href="{{ url_for('projects.list_projects') }}" data-magnet="0.3">Open my projects <span class="arrow">→</span></a>
+  {% else %}
+    <a class="lp-signin" href="{{ url_for('auth.login') }}">Sign in</a>
+    <a class="btn accent" href="{{ url_for('auth.signup') }}" data-magnet="0.3">Try it free <span class="arrow">→</span></a>
+  {% endif %}
+</header>
+
+<!-- ============================================================ hero -->
+<section class="lp-hero">
+  <canvas class="threads" data-color="228,87,46" data-amp="0.6"></canvas>
+  <div class="lp-hero-in">
+    <div class="lp-hero-text">
+      <h1 data-split data-delay="0.1">Know what your competitors did <em>this week</em>.</h1>
+      <p class="lp-lead">Their prices, their launches, what the press and their customers say about them. You tell us who to watch,
+        we read everything and bring you the few things that matter, every day or every week.</p>
+      <div class="lp-ctas">
+        <a class="btn accent lg" href="{{ url_for('auth.signup') }}" data-magnet="0.25">Start watching your market <span class="arrow">→</span></a>
+        <a class="btn lg lp-ghost" href="#how">See how it works</a>
+      </div>
+    </div>
+    <div class="lp-feed" aria-label="Example of what you receive">
+      <div class="lp-feed-h"><span class="lp-dot"></span>This week in your market</div>
+      <ol id="feed"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ marquee -->
+<section class="lp-marquee" aria-hidden="true">
+  <div class="lp-row" data-speed="-1">
+    {% for w in ['Prices', 'New products', 'Promotions', 'Reputation', 'Press coverage', 'Customer opinions', 'Public interest', 'Revenue'] %}<span>{{ w }}</span><i>/</i>{% endfor %}
+  </div>
+  <div class="lp-row alt" data-speed="1">
+    {% for w in ['Websites', 'Google News', 'World press', 'YouTube', 'Reddit', 'Mastodon', 'Bluesky', 'Telegram', 'Annual reports', 'Wikipedia', 'Official filings', 'Your own files'] %}<span>{{ w }}</span><i>·</i>{% endfor %}
+  </div>
+</section>
+
+<!-- ============================================================ what you get -->
+<section class="lp-sec" id="what">
+  <div class="lp-sec-h">
+    <h2 data-split>Everything your competitors do, <em>in one place</em>.</h2>
+    <p>No more checking ten websites every Monday. You get the answers, and every one of them links back to where it was said.</p>
+  </div>
+  <div class="lp-gets">
+    <article class="lp-get big">
+      <div class="lp-viz prices" aria-hidden="true">
+        <div><span>You</span><i style="--w:62%"></i><b>$129</b></div>
+        <div><span>Saucony</span><i style="--w:48%"></i><b>$99</b><s>$140</s></div>
+        <div><span>On</span><i style="--w:80%"></i><b>$170</b></div>
+        <div><span>Allbirds</span><i style="--w:38%"></i><b>$78</b><s>$130</s></div>
+      </div>
+      <h3>Prices, side by side</h3>
+      <p>See who is cheaper on comparable products, and know the day a competitor starts a promotion.</p>
+    </article>
+    <article class="lp-get">
+      <div class="lp-viz mood" aria-hidden="true"><span class="g" style="--w:58%"></span><span class="n" style="--w:30%"></span><span class="b" style="--w:12%"></span></div>
+      <h3>What people say</h3>
+      <p>The press, reviews and social media, read for you: what customers love, and what they complain about.</p>
+    </article>
+    <article class="lp-get">
+      <div class="lp-viz voice" aria-hidden="true"><b>31%</b><span>of the conversation is about you</span></div>
+      <h3>Who gets the attention</h3>
+      <p>Your share of the conversation against each competitor, and who is rising.</p>
+    </article>
+    <article class="lp-get">
+      <div class="lp-viz alert" aria-hidden="true"><span>!</span>Saucony is talked about 3× more than usual</div>
+      <h3>Alerts when it moves</h3>
+      <p>A price gap, a sudden burst of news, a drop in opinion: you see it first.</p>
+    </article>
+    <article class="lp-get">
+      <div class="lp-viz report" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h3>Reports that write themselves</h3>
+      <p>A daily or weekly summary with what changed since last time, ready to share as a PDF or an Excel file.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ how it works -->
+<section class="lp-sec lp-how" id="how">
+  <div class="lp-how-l">
+    <h2 data-split>Up and running in <em>five minutes</em>.</h2>
+    <p>No setup, no spreadsheets to maintain. Tell us what you want to know, we take care of the rest.</p>
+    <div class="lp-progress"><i id="how-bar"></i></div>
+  </div>
+  <ol class="lp-steps">
+    <li><span class="n">1</span><div><h3>Tell us about your market</h3><p>Your company, the competitors you want to watch, the words that matter to you, and the region.</p></div></li>
+    <li><span class="n">2</span><div><h3>Choose where to look</h3><p>We suggest your competitors' official websites. Add the ones you trust, and switch on the press, social media and public reports.</p></div></li>
+    <li><span class="n">3</span><div><h3>Pick what you want to follow</h3><p>Prices, reputation, launches, press coverage… We suggest the indicators that fit your goal, you keep the ones you want.</p></div></li>
+    <li><span class="n">4</span><div><h3>Get your answers</h3><p>A clear dashboard explained in plain words, then a fresh report every day or week with only what's new.</p></div></li>
+  </ol>
+</section>
+
+<!-- ============================================================ where we look -->
+<section class="lp-sec" id="where">
+  <div class="lp-sec-h">
+    <h2 data-split>We listen <em>everywhere</em> your market talks.</h2>
+    <p>Not just websites: the news, social media, public reports and your own files, all read the same way and compared together.</p>
+  </div>
+  <div class="lp-where">
+    <div class="lp-place dark"><h3>Your websites</h3><p>The sites you choose: product pages, prices, press releases and blogs.</p></div>
+    {% for cat, label in categories.items() %}
+    <div class="lp-place">
+      <h3>{{ label }}</h3>
+      <ul>{% for s in catalogue if s.category == cat %}<li><b>{{ s.label }}</b><span>{{ s.about }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ============================================================ numbers -->
+<section class="lp-stats">
+  <div><b data-count>{{ stats.sources }}</b><span>places we listen</span></div>
+  <div><b data-count>{{ stats.indicators }}</b><span>things you can track</span></div>
+  <div><b data-count>2</b><span>languages: English and French</span></div>
+  <div><b data-count>1</b><span>click to export a report</span></div>
+</section>
+
+<!-- ============================================================ call to action -->
+<section class="lp-cta">
+  <canvas class="threads" data-color="228,87,46" data-amp="0.35"></canvas>
+  <div>
+    <h2 data-split>Start watching <em>your</em> market.</h2>
+    <a class="btn accent lg" href="{{ url_for('auth.signup') }}" data-magnet="0.3">Create your free account <span class="arrow">→</span></a>
+  </div>
+</section>
+
+<footer class="lp-foot">
+  <span class="wordmark">Veillo<i></i></span>
+  <span>Competitive intelligence for people who don't have time to read everything.</span>
+  <span class="spacer"></span>
+  <a href="{{ url_for('auth.login') }}">Sign in</a>
+</footer>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/threads.js') }}"></script>
+<script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, sentbar, senti, tip %}
+{% block heading %}Competitors{% endblock %}
+{% block subheading %}All the brands side by side, then a closer look at each one.{% endblock %}
+{% block content %}
+{% set sov = {} %}{% for r in R.share_of_voice or [] %}{% set _ = sov.update({r.entity: r}) %}{% endfor %}
+{% set pidx = {} %}{% for r in R.price_index or [] %}{% set _ = pidx.update({r.entity: r}) %}{% endfor %}
+{% set trend = {} %}{% for r in R.trends or [] %}{% set _ = trend.update({r.entity: r}) %}{% endfor %}
+{% set maxshare = (R.share_of_voice or [{'share': 1}])|map(attribute='share')|max %}
+
+<div class="panel" style="margin-bottom:16px">
+  <div class="ph"><h3>Side by side</h3><span class="sub">click a column to sort</span></div>
+  <div class="pb flush t-scroll">
+    <table class="data sortable">
+      <thead><tr><th>Brand</th><th class="num">Times cited</th><th>Share of the conversation</th><th data-nosort>Positive / neutral / negative</th>
+        <th class="num">What people think</th><th class="num">Trend {{ tip('Is the brand talked about more (+) or less (−) week after week?') }}</th>
+        <th class="num">Products</th><th class="num">Prices vs yours {{ tip('Typical product price, with yours = 100. 120 means 20% more expensive than you.') }}</th></tr></thead>
+      <tbody>
+      {% for e in entities %}{% set s = sov.get(e) %}{% set pi = pidx.get(e) %}{% set t = trend.get(e) %}
+        <tr>
+          <td data-v="{{ e }}">{{ ent(e, colors, company) }}</td>
+          <td class="num">{{ s.mentions if s else 0 }}</td>
+          <td data-v="{{ s.share if s else 0 }}"><div class="bar-cell"><div class="bar"><b style="width:{{ 100 * (s.share if s else 0) / (maxshare or 1) }}%;background:{{ colors[e] }}"></b></div><span class="num small">{{ s.share|pct if s else '0%' }}</span></div></td>
+          <td>{{ sentbar(s.positive, s.neutral, s.negative) if s else '–' }}</td>
+          <td class="num" data-v="{{ s.net_sentiment if s else 0 }}">{{ senti(s.net_sentiment if s else none) }}</td>
+          <td class="num" data-v="{{ t.slope if t and t.slope is not none else 0 }}">{% if t and t.slope is not none %}{% if t.spike %}<span class="pill warn">sudden peak</span>{% elif t.slope > 0.3 %}<span class="delta up">growing</span>{% elif t.slope < -0.3 %}<span class="delta down">slowing down</span>{% else %}<span class="muted">stable</span>{% endif %}{% else %}–{% endif %}</td>
+          <td class="num">{{ pi.products if pi else '–' }}</td>
+          <td class="num">{{ pi.index_vs_company|round|int if pi and pi.index_vs_company is not none else '–' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid g-2">
+{% for e in entities %}{% set s = sov.get(e) %}
+  <div class="panel profile">
+    <div class="ph">{{ ent(e, colors, company) }}<span class="grow"></span>
+      <a class="small" href="{{ url_for('dashboard.tab', pid=p._id, tab='documents', entity=e) }}">Read the articles →</a></div>
+    <dl>
+      <div><dt>Times cited</dt><dd>{{ s.mentions if s else 0 }}</dd></div>
+      <div><dt>Share of the conversation</dt><dd>{{ s.share|pct if s else '0%' }}</dd></div>
+      <div><dt>What people think</dt><dd>{{ senti(s.net_sentiment if s else none) }}</dd></div>
+      <div><dt>Typical price</dt><dd>{% set pi = pidx.get(e) %}{{ pi.median_price|num(2) if pi else '–' }}</dd></div>
+    </dl>
+    <div class="sec"><h4>Words people use for this brand {{ tip('Words that come up often for this brand and rarely for the others.') }}</h4>
+      {% set kws = (R.distinctive_keywords or [])|selectattr('entity', 'equalto', e)|list %}
+      {% for k in kws %}<span class="tag">{{ k.keyword }}<b>{{ k.tf }}</b></span>{% else %}<span class="muted small">Not enough text.</span>{% endfor %}
+    </div>
+    <div class="sec"><h4>What people like (green) and dislike (red)</h4>
+      {% set asp = (R.aspect_matrix or [])|selectattr('entity', 'equalto', e)|sort(attribute='docs', reverse=true)|list %}
+      {% for a in asp[:10] %}<span class="tag" style="border-color:{{ 'var(--good)' if a.avg_sentiment > 0.1 else 'var(--bad)' if a.avg_sentiment < -0.1 else 'var(--line)' }}">{{ a.aspect }}<b>{{ '%+d'|format((100 * a.avg_sentiment)|round|int) }}</b></span>{% else %}<span class="muted small">Nothing comes up often enough yet.</span>{% endfor %}
+    </div>
+    <div class="sec"><h4>What it is talked about for</h4>
+      {% set tps = (R.topics or [])|selectattr('entity', 'equalto', e)|sort(attribute='docs', reverse=true)|list %}
+      {% for t in tps %}<span class="tag">{{ topics_labels.get(t.topic, t.topic) }}<b>{{ t.docs }}</b></span>{% else %}<span class="muted small">–</span>{% endfor %}
+    </div>
+    <div class="sec doc-list"><h4>The most positive and most negative articles</h4>
+      {% set evs = (R.evidence or [])|selectattr('entity', 'equalto', e)|rejectattr('sentiment_label', 'equalto', 'neutral')|list %}
+      {% for d in evs[:5] %}
+        <div style="display:flex;gap:8px;align-items:baseline;margin-bottom:5px"><span class="pill {{ d.sentiment_label }}">{{ d.sentiment_label }}</span>
+          <a href="{{ d.url }}" target="_blank" rel="noopener" class="small">{{ (d.title or d.url)|truncate(90) }}</a></div>
+      {% else %}<span class="muted small">No clearly positive or negative article.</span>{% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import tip %}
+{% block heading %}Search articles{% endblock %}
+{% block subheading %}Search everything we read: articles, posts, web pages and documents, in English and French.{% endblock %}
+{% block content %}
+<form class="panel" method="get" style="margin-bottom:16px">
+  <div class="pb filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search words, e.g. price increase, livraison, 5G" autofocus>
+    <select name="entity"><option value="">All brands</option>
+      {% for e in entities %}<option value="{{ e }}" {{ 'selected' if filters.entity == e }}>{{ e }}</option>{% endfor %}</select>
+    <select name="source"><option value="">All kinds</option>
+      {% for s, l in [('news', 'News'), ('page', 'Web pages'), ('product', 'Products'), ('pdf', 'PDF documents'), ('social', 'Social posts'), ('video', 'Videos'), ('filing', 'Official filings'), ('upload', 'Your files')] %}<option value="{{ s }}" {{ 'selected' if filters.source_type == s }}>{{ l }}</option>{% endfor %}</select>
+    <select name="sentiment"><option value="">Any tone</option>
+      {% for s in ['positive', 'neutral', 'negative'] %}<option value="{{ s }}" {{ 'selected' if filters.sentiment == s }}>{{ s|capitalize }}</option>{% endfor %}</select>
+    <button class="btn primary">Search</button>
+  </div>
+</form>
+<div class="panel">
+  <div class="ph"><h3>{{ docs|length }} result{{ 's' if docs|length != 1 }}{{ ' (first 80)' if docs|length == 80 }}</h3>
+    {% if q %}<span class="sub">best matches first</span>{% endif %}</div>
+  <div class="pb flush">
+    {% for d in docs %}
+      <div class="doc-item">
+        <a href="{{ url_for('dashboard.document', pid=p._id, record_id=d.record_id) }}"><b>{{ d.title or d.url }}</b></a>
+        <div class="meta">
+          <span class="pill {{ d.sentiment_label }}">{{ d.sentiment_label }}</span>
+          <span class="pill plain">{{ type_names.get(d.source_type, d.source_type) }}</span>{% if d.platform and d.platform != 'website' %}<span class="fmt">{{ d.platform|replace('_', ' ') }}</span>{% endif %}
+          {% if d.engagement %}<span class="num">♥ {{ d.engagement|num }}</span>{% endif %}
+          <span>{{ d.news_source or d.domain }}</span>
+          <span>{{ d.published_at|date }}{% if not d.dated %} (date unknown){% endif %}</span>
+          <span>{{ d.lang|upper }}</span>
+          {% if d.mentions %}<span>· about {{ d.mentions|join(', ') }}</span>{% endif %}
+          {% if d.copies and d.copies > 1 %}<span class="pill info plain">also published in {{ d.copies - 1 }} other place{{ 's' if d.copies > 2 }}</span>{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty"><b>Nothing found</b>Try other words or remove a filter.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

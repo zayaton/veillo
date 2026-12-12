@@ -1,0 +1,32 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, evidence %}
+{% block heading %}Alerts{% endblock %}
+{% block subheading %}What moved enough to deserve your attention.{% endblock %}
+{% block content %}
+<div class="grid g-21" style="align-items:start">
+  <div class="panel">
+    <div class="ph"><h3>{{ (R.alerts or [])|length }} alert{{ 's' if (R.alerts or [])|length != 1 }}</h3></div>
+    <div class="pb flush">
+      {% for a in R.alerts or [] %}
+        <div class="alert-row">
+          <span><span class="pill {{ a.severity }}">{{ {'critical': 'urgent', 'warning': 'watch', 'info': 'for info'}.get(a.severity, a.severity) }}</span></span>
+          <div><div class="msg">{{ a.message }}</div>{{ evidence(a.evidence) }}</div>
+          <div class="right">{% if a.entity %}{{ ent(a.entity, colors, company) }}{% endif %}</div>
+        </div>
+      {% else %}
+        <div class="empty"><b>Nothing alarming</b>Nothing crossed your alert thresholds in this update.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>When we warn you</h3><a class="small" href="{{ url_for('projects.edit_project', pid=p._id) }}" style="margin-left:auto">Edit</a></div>
+    <div class="pb">
+      <div class="sum-line"><span>A competitor is cheaper by more than</span><b>{{ (p.alerts.price_gap|int ~ '%') if p.alerts.price_gap else 'off' }}</b></div>
+      <div class="sum-line"><span>Opinion drops</span><b>{{ {0.1: 'a little', 0.2: 'clearly', 0.3: 'a lot'}.get(p.alerts.sentiment_drop, p.alerts.sentiment_drop) if p.alerts.sentiment_drop else 'off' }}</b></div>
+      <div class="sum-line"><span>Someone is suddenly talked about much more</span><b>{{ 'on' if p.alerts.mention_spike else 'off' }}</b></div>
+      <div class="sum-line"><span>A subject suddenly takes off</span><b>{{ 'on' if p.alerts.rising_keyword else 'off' }}</b></div>
+      <div class="sum-line" style="border:0"><span>Over 40% of the press about a brand is negative</span><b>always</b></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

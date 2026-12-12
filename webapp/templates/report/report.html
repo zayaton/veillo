@@ -1,0 +1,143 @@
+<!doctype html>
+{# Never shown on screen: WeasyPrint turns this page into the downloadable PDF report. #}
+{% set k = (R.kpis or [{}])[0] %}
+{% set me = (R.share_of_voice or [])|selectattr('entity', 'equalto', company)|first %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ p.name }} · Competitive intelligence report</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm;
+    @bottom-left { content: "Veillo · {{ p.name }}"; font: 8pt "DejaVu Sans"; color: #7D8290; }
+    @bottom-right { content: "page " counter(page) " / " counter(pages); font: 8pt "DejaVu Sans"; color: #7D8290; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  body { font: 9.5pt/1.45 "DejaVu Sans", sans-serif; color: #191C24; }
+  h1 { font-size: 24pt; margin: 0 0 6pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 13pt; margin: 18pt 0 8pt; padding-bottom: 4pt; border-bottom: 1.5pt solid #191C24; }
+  h3 { font-size: 10.5pt; margin: 12pt 0 5pt; }
+  .cover { page-break-after: always; }   /* plain block layout: WeasyPrint's flexbox is unreliable */
+  .cover .bar { height: 6pt; width: 60pt; background: #E4572E; margin-bottom: 18pt; }
+  .cover .meta { color: #4B505C; font-size: 10pt; }
+  .cover .meta td { padding: 3pt 14pt 3pt 0; vertical-align: top; }
+  .cover .meta td:first-child { color: #7D8290; width: 34mm; }
+  .cover .foot { margin-top: 50mm; color: #7D8290; font-size: 8.5pt; border-top: 0.5pt solid #C6C9D2; padding-top: 8pt; }
+  .kpis { display: flex; border: 0.5pt solid #C6C9D2; margin: 6pt 0 10pt; }
+  .kpis div { flex: 1; padding: 7pt 9pt; border-right: 0.5pt solid #C6C9D2; }
+  .kpis div:last-child { border-right: 0; }
+  .kpis b { display: block; font-size: 15pt; font-weight: 600; }
+  .kpis span { font-size: 7.5pt; color: #7D8290; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 8.5pt; }
+  th { text-align: left; font-size: 7.5pt; color: #4B505C; border-bottom: 1pt solid #191C24; padding: 4pt 5pt; }
+  td { border-bottom: 0.5pt solid #DFE1E7; padding: 4pt 5pt; vertical-align: top; }
+  td.n, th.n { text-align: right; }
+  .pos { color: #128A6C; } .neg { color: #CF3B2B; }
+  img { width: 100%; margin: 4pt 0; }
+  .quad { margin-bottom: 8pt; page-break-inside: avoid; }
+  .quad h3 { padding: 3pt 7pt; color: #fff; margin-bottom: 0; }
+  .qS h3 { background: #128A6C; } .qW h3 { background: #CF3B2B; } .qO h3 { background: #2F6FDB; } .qT h3 { background: #B7791F; }
+  .item { padding: 5pt 7pt; border: 0.5pt solid #DFE1E7; border-top: 0; }
+  .item b { display: block; }
+  .item .m { float: right; font-size: 7.5pt; color: #4B505C; }
+  .item .ev { font-size: 7.5pt; color: #4B505C; margin-top: 2pt; }
+  .item .ev a { color: #1F63D0; text-decoration: none; }
+  .sev { font-size: 7pt; font-weight: 700; text-transform: uppercase; }
+  .critical { color: #CF3B2B; } .warning { color: #B7791F; } .info { color: #2F6FDB; }
+  .note { font-size: 8pt; color: #4B505C; background: #F2F3F6; padding: 7pt 9pt; }
+  .brk { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div style="font-weight:700;font-size:16pt;letter-spacing:-0.5pt;margin-bottom:55mm">veillo<span style="color:#E4572E">▪</span></div>
+  <div class="bar"></div>
+  <h1>{{ p.name }}</h1>
+  <p style="font-size:12pt;color:#4B505C;margin:0 0 18pt">Competitive intelligence report</p>
+  <table class="meta">
+    <tr><td>Company</td><td>{{ company }}</td></tr>
+    <tr><td>Competitors</td><td>{{ p.competitors|map(attribute='name')|join(', ') }}</td></tr>
+    <tr><td>Market</td><td>{{ p.domain or '–' }}</td></tr>
+    <tr><td>Goal</td><td>{{ p.goal or '–' }}</td></tr>
+    <tr><td>Keywords</td><td>{{ p.keywords|join(', ') }}</td></tr>
+    <tr><td>Region · languages</td><td>{{ region_label(p.region) }} · {{ p.languages|join(', ')|upper }}</td></tr>
+    <tr><td>Period covered</td><td>{% if k.date_min %}{{ k.date_min|date }} – {{ k.date_max|date }}{% else %}–{% endif %}</td></tr>
+    <tr><td>Analysis run</td><td>{{ run_id }}</td></tr>
+  </table>
+  <div class="foot">Generated on {{ generated.strftime('%d %B %Y at %H:%M UTC') }} by Veillo. Data collected from public web pages
+    (robots.txt respected) and news RSS feeds; processed with Apache Spark on HDFS.</div>
+</section>
+
+<h2>1. Summary</h2>
+<div class="kpis">
+  <div><b>{{ k.documents|num }}</b><span>documents analysed</span></div>
+  <div><b>{{ k.sources|num }}</b><span>sources</span></div>
+  <div><b>{{ k.mentions|num }}</b><span>mentions</span></div>
+  <div><b>{{ me.share|pct if me else '–' }}</b><span>{{ company }} share of voice</span></div>
+  <div><b>{{ '%+.2f'|format(me.net_sentiment) if me else '–' }}</b><span>{{ company }} net sentiment</span></div>
+</div>
+{% set top = (R.swot or [])|rejectattr('title', 'equalto', 'No strong signal')|list %}
+{% if top %}<h3>Key findings</h3><ul>{% for s in top[:6] %}<li><b>{{ s.title }}</b> ({{ s.quadrant }}): {{ s.detail }}</li>{% endfor %}</ul>{% endif %}
+{% if R.alerts %}<h3>Alerts</h3><ul>{% for a in R.alerts[:6] %}<li><span class="sev {{ a.severity }}">{{ a.severity }}</span> {{ a.message }}</li>{% endfor %}</ul>{% endif %}
+
+<h2>2. Share of voice and sentiment</h2>
+{% if charts.sov %}<img src="{{ charts.sov }}">{% endif %}
+<table>
+  <tr><th>Entity</th><th class="n">Mentions</th><th class="n">Share</th><th class="n">Positive</th><th class="n">Neutral</th><th class="n">Negative</th><th class="n">Net</th></tr>
+  {% for r in R.share_of_voice or [] %}
+  <tr><td>{{ r.entity }}{{ ' (you)' if r.entity == company }}</td><td class="n">{{ r.mentions }}</td><td class="n">{{ r.share|pct }}</td>
+    <td class="n">{{ r.positive }}</td><td class="n">{{ r.neutral }}</td><td class="n">{{ r.negative }}</td>
+    <td class="n {{ 'pos' if r.net_sentiment > 0 else 'neg' if r.net_sentiment < 0 }}">{{ '%+.2f'|format(r.net_sentiment) }}</td></tr>
+  {% endfor %}
+</table>
+{% if charts.sentiment %}<img src="{{ charts.sentiment }}">{% endif %}
+
+<h2 class="brk">3. Trends</h2>
+{% if charts.timeline %}<img src="{{ charts.timeline }}">{% else %}<p class="note">Not enough dated documents to draw a timeline.</p>{% endif %}
+{% if R.rising_keywords %}
+<h3>Rising keywords (last 30 days vs the 30 days before)</h3>
+<table><tr><th>Keyword</th><th class="n">Before</th><th class="n">Last 30 days</th><th class="n">Growth</th></tr>
+{% for r in R.rising_keywords[:12] %}<tr><td>{{ r.keyword }}</td><td class="n">{{ r.prev_count }}</td><td class="n">{{ r.count }}</td><td class="n">{{ '%+.0f'|format(100 * r.growth) }}%</td></tr>{% endfor %}
+</table>{% endif %}
+<h3>Distinctive keywords per entity</h3>
+<table><tr><th>Entity</th><th>Keywords (TF-IDF)</th></tr>
+{% for e in entities %}<tr><td>{{ e }}</td><td>{{ (R.distinctive_keywords or [])|selectattr('entity', 'equalto', e)|map(attribute='keyword')|list|join(', ') or '–' }}</td></tr>{% endfor %}
+</table>
+
+{% if R.price_index %}
+<h2>4. Prices</h2>
+{% if charts.prices %}<img src="{{ charts.prices }}">{% endif %}
+<table><tr><th>Entity</th><th class="n">Products</th><th class="n">Median price</th><th class="n">Index (you = 100)</th><th class="n">Avg. discount</th></tr>
+{% for r in R.price_index %}<tr><td>{{ r.entity }}</td><td class="n">{{ r.products }}</td><td class="n">{{ r.median_price }} {{ r.currency }}</td><td class="n">{{ r.index_vs_company or '–' }}</td><td class="n">{{ (r.avg_discount_pct ~ '%') if r.avg_discount_pct else '–' }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2 class="brk">{{ 5 if R.price_index else 4 }}. SWOT</h2>
+{% set names = {'S': 'Strengths', 'W': 'Weaknesses', 'O': 'Opportunities', 'T': 'Threats'} %}
+{% for q in 'SWOT' %}
+<div class="quad q{{ q }}"><h3>{{ names[q] }}</h3>
+  {% for s in (R.swot or [])|selectattr('quadrant', 'equalto', q) %}
+  <div class="item">{% if s.metric %}<span class="m">{{ s.metric }}</span>{% endif %}<b>{{ s.title }}</b>{{ s.detail }}
+    {% if s.evidence %}<div class="ev">Sources: {% for e in s.evidence %}<a href="{{ e.url }}">{{ (e.title or e.url)|truncate(70) }}</a>{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}</div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<h2>{{ 6 if R.price_index else 5 }}. Method</h2>
+<p class="note">
+  <b>Collection.</b> The expert's URLs were crawled breadth-first (depth ≤ 2, ≤ 40 pages per site, robots.txt and crawl delays respected);
+  main text extracted with BeautifulSoup; prices read from schema.org structured data; news collected through Google News RSS
+  with the project's keywords and competitor names. Raw data stored in HDFS (JSON Lines).<br>
+  <b>Processing (Spark job 1).</b> Cleaning, date and price normalisation, exact deduplication (hash) and near-duplicate detection
+  (MinHash LSH, Jaccard ≥ 0.8), language detection, lemmatisation (NLTK / spaCy), named entities and aspects (spaCy), sentiment
+  (TF-IDF + logistic regression trained on Financial PhraseBank for English and Allociné for French).<br>
+  <b>Analysis (Spark job 2).</b> Spark SQL aggregations and window functions: share of voice, weekly sentiment with moving average,
+  least-squares trend and z-score spikes, rising keywords (LAG), TF-IDF distinctive keywords, price index. SWOT and alerts derived
+  with explicit rules.<br>
+  <b>Limits.</b> Sentiment models trained on other domains (domain shift); sites rendered with JavaScript expose little text;
+  Google News items contain the headline and summary only.
+</p>
+<h3>Raw counts</h3>
+<table><tr><th>Records collected</th><th>Duplicates removed</th><th>Documents kept</th><th>By language</th></tr>
+<tr><td>{{ k.raw_records }}</td><td>{{ k.duplicates_removed }}</td><td>{{ k.documents }}</td><td>{% for l, n in (k.by_lang or {}).items() %}{{ l|upper }}: {{ n }}{{ ', ' if not loop.last }}{% endfor %}</td></tr></table>
+</body>
+</html>

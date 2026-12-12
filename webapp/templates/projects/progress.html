@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Working on it · {{ p.name }}{% endblock %}
+{% block crumbs %}<span>/</span><b>{{ p.name }}</b><span>/</span><span>Updating</span>{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% block main %}
+<div class="ld" id="ld">
+
+<section class="panel ld-hero">
+  <div class="ld-ring">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="52" class="track"/>
+      <circle cx="60" cy="60" r="52" class="fill" id="ring"/>
+    </svg>
+    <div class="ld-pct"><b id="pct">0</b><span>%</span></div>
+  </div>
+  <div class="ld-text">
+    <div class="ld-kicker"><span class="ld-live"></span><span id="kicker">{{ 'Update' if p.runs else 'First look at your market' }} · {{ p.name }}</span></div>
+    <h1 id="title">Getting things ready</h1>
+    <p class="ld-rot" id="rot">Starting in a moment</p>
+    <div class="ld-sub"><span class="mono" id="elapsed">00:00</span><span class="sep">·</span><span id="msg">Queued</span></div>
+  </div>
+  <div class="ld-cta">
+    <a class="btn primary lg hidden" id="go-dash" href="{{ url_for('dashboard.home', pid=p._id) }}">Open the dashboard →</a>
+    <span class="small muted hidden" id="redirect">Opening in <b id="count">6</b> s · <a href="#" id="stay">stay here</a></span>
+    <a class="btn lg hidden" id="go-back" href="{{ url_for('projects.urls', pid=p._id) }}">← Check where we look</a>
+    <a class="btn ghost" href="{{ url_for('projects.list_projects') }}">All projects</a>
+  </div>
+</section>
+
+<ol class="ld-rail" id="rail">
+  <li data-s="acquisition"><i></i><b>Reading the web</b><span>sites, news, social media</span></li>
+  <li data-s="storage"><i></i><b>Saving</b><span>everything we found</span></li>
+  <li data-s="processing"><i></i><b>Understanding</b><span>who is cited, and the tone</span></li>
+  <li data-s="analysis"><i></i><b>Comparing</b><span>you vs your competitors</span></li>
+  <li data-s="reports"><i></i><b>Reports</b><span>week by week</span></li>
+  <li data-s="insights"><i></i><b>Summary</b><span>charts and advice</span></li>
+</ol>
+
+<div class="ld-counters">
+  <div><b id="c-pages">0</b><span>pages read</span></div>
+  <div><b id="c-products">0</b><span>products & prices</span></div>
+  <div><b id="c-news">0</b><span>news articles</span></div>
+  <div><b id="c-other">0</b><span>posts, PDFs and other documents</span></div>
+  <div><b id="c-new">–</b><span>new since the last update</span></div>
+  <div><b id="c-lake">–</b><span>stored for this market</span></div>
+</div>
+
+<div class="grid g-21" style="align-items:start">
+  <div class="panel">
+    <div class="ph"><h3>What we are doing</h3><span class="sub">step by step</span></div>
+    <div class="log" id="log"></div>
+  </div>
+  <div class="stack">
+    <div class="panel">
+      <div class="ph"><h3>You can leave this page</h3></div>
+      <div class="pb small" style="color:var(--text-2)">We keep working even if you close it. Your results open here automatically when they are ready.</div>
+    </div>
+    <div class="panel">
+      <details class="tech"><summary class="ph"><h3>Technical view</h3><span class="sub">for the project demo</span></summary>
+      <div class="pb ui-links">
+        <a href="{{ links.hdfs }}" target="_blank" rel="noopener">HDFS NameNode <span>:9870</span></a>
+        <a href="{{ links.spark }}" target="_blank" rel="noopener">Spark master <span>:8080</span></a>
+        <a href="{{ links.spark_app }}" target="_blank" rel="noopener">Spark job (while running) <span>:4040</span></a>
+      </div></details>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var url = "{{ url_for('projects.status', pid=p._id) }}";
+  var STEP = { queued: 'start', acquisition: 'reading', storage: 'saving', processing: 'understanding', analysis: 'comparing', reports: 'reports', insights: 'summary', done: 'done', failed: 'stopped' };
+  var order = ['acquisition', 'storage', 'processing', 'analysis', 'reports', 'insights'];
+  var titles = {
+    queued: 'Getting things ready', acquisition: 'Reading the web', storage: 'Saving what we found',
+    processing: 'Reading and understanding', analysis: 'Comparing you with your competitors', reports: 'Building your reports',
+    insights: 'Writing your summary', done: 'Your dashboard is ready', failed: 'The update stopped'
+  };
+  var lines = {
+    queued: ['Starting in a moment', 'Another update may be finishing first'],
+    acquisition: ['Checking that each site allows us to read it', 'Visiting the pages of each website',
+      'Taking our time between two pages of the same site', 'Keeping the main text, skipping menus and footers',
+      'Spotting products and their prices', 'Searching the news with your keywords and competitors',
+      'Reading the PDF reports found on the sites', 'Looking at YouTube, Mastodon, Reddit, Bluesky and Telegram',
+      'Finding where in the world the press writes about you', 'Checking public interest and official figures'],
+    storage: ['Saving everything we found', 'Nothing already saved is ever changed'],
+    processing: ['Cleaning texts, dates and prices', 'Skipping what we already read last time',
+      'Spotting the same article published in several places', 'Recognising English and French',
+      'Finding the companies, people and places named', 'Telling positive from negative, sentence by sentence'],
+    analysis: ['Measuring who the market talks about the most', 'Following each brand week by week',
+      'Finding the words that set each competitor apart', 'Matching similar products across shops',
+      'Writing strengths and weaknesses, checking your alerts'],
+    reports: ['Splitting the news into days and weeks', 'Comparing everything you follow with the period before'],
+    insights: ['Reading your goal', 'Choosing the charts that answer it', 'Writing the summary and what we suggest']
+  };
+  var C = 2 * Math.PI * 52, ring = document.getElementById('ring');
+  ring.style.strokeDasharray = C; ring.style.strokeDashoffset = C;
+  var t0 = Date.now(), stage = 'queued', rotI = 0, tick = 0, finished = false, shownPct = 0, targetPct = 0;
+  var counters = {pages: 0, products: 0, news: 0, other: 0};
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s || '').replace(/[&<>]/g, function (c) { return ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]; }); }
+  function size(b) { if (b == null) return '–'; if (b > 1e6) return (b / 1e6).toFixed(1) + ' MB'; if (b > 1e3) return (b / 1e3).toFixed(0) + ' KB'; return b + ' B'; }
+  function fmtTime(s) { var m = Math.floor(s / 60); return (m < 10 ? '0' : '') + m + ':' + ((s % 60) < 10 ? '0' : '') + (s % 60); }
+
+  // the elapsed clock and the smooth percentage run every second, between two polls
+  setInterval(function () {
+    if (!finished) $('elapsed').textContent = fmtTime(Math.floor((Date.now() - t0) / 1000));
+    if (shownPct < targetPct) { shownPct = Math.min(targetPct, shownPct + Math.max(1, Math.round((targetPct - shownPct) / 4))); paint(); }
+  }, 1000);
+  // a new sentence every 3.2 s describes what this stage is doing
+  setInterval(function () {
+    if (finished) return;
+    var l = lines[stage] || lines.queued, el = $('rot');
+    el.classList.add('out');
+    setTimeout(function () { rotI = (rotI + 1) % l.length; el.textContent = l[rotI]; el.classList.remove('out'); }, 260);
+  }, 3200);
+
+  function paint() {
+    $('pct').textContent = shownPct;
+    ring.style.strokeDashoffset = C * (1 - shownPct / 100);
+  }
+  function setStage(s) {
+    if (s === stage) return;
+    stage = s; rotI = 0;
+    $('title').textContent = titles[s] || titles.queued;
+    if (lines[s]) $('rot').textContent = lines[s][0];
+  }
+  function readCounters(log) {
+    var pages = 0, products = 0, news = 0, other = 0, fresh = null;
+    log.forEach(function (l) {
+      var m = /: (\d+) pages, (\d+) products/.exec(l.msg); if (m) { pages += +m[1]; products += +m[2]; }
+      m = /News RSS: (\d+) articles/.exec(l.msg); if (m) news += +m[1];
+      m = /Sites' own RSS feeds: (\d+) items/.exec(l.msg); if (m) news += +m[1];
+      m = /^(.+?): (\d+) documents/.exec(l.msg);
+      if (m) { if (/GDELT/.test(m[1])) news += +m[2]; else other += +m[2]; }
+      m = /(\d+) new clean records appended/.exec(l.msg); if (m) fresh = +m[1];
+      if (/Nothing new since the last collection/.test(l.msg)) fresh = 0;
+    });
+    counters.pages = Math.max(counters.pages, pages);
+    counters.products = Math.max(counters.products, products);
+    counters.news = Math.max(counters.news, news);
+    counters.other = Math.max(counters.other, other);
+    $('c-other').textContent = counters.other;
+    $('c-pages').textContent = counters.pages; $('c-products').textContent = counters.products;
+    $('c-news').textContent = counters.news;
+    if (fresh !== null) $('c-new').textContent = fresh;
+  }
+  function finish(ok, s) {
+    finished = true;
+    $('ld').classList.add(ok ? 'is-done' : 'is-failed');
+    setStage(ok ? 'done' : 'failed');
+    $('rot').textContent = ok ? 'Everything is computed: charts, reports, SWOT and alerts.' : (s.message || 'An error occurred.');
+    document.querySelectorAll('#rail li').forEach(function (li) { li.classList.remove('on'); if (ok) li.classList.add('ok'); });
+    if (!ok) { $('go-back').classList.remove('hidden'); return; }
+    targetPct = shownPct = 100; paint();
+    $('go-dash').classList.remove('hidden'); $('redirect').classList.remove('hidden');
+    var n = 6, timer = setInterval(function () {
+      n--; $('count').textContent = n;
+      if (n <= 0) { clearInterval(timer); location.href = $('go-dash').href; }
+    }, 1000);
+    $('stay').onclick = function (e) { e.preventDefault(); clearInterval(timer); $('redirect').classList.add('hidden'); };
+  }
+  function poll() {
+    tick++;
+    fetch(url + (tick % 3 === 1 ? '?hdfs=1' : '')).then(function (r) { return r.json(); }).then(function (s) {
+      targetPct = s.pct || 0;
+      if (s.elapsed != null && !finished) t0 = Date.now() - s.elapsed * 1000;   // real start, even after a reload
+      $('msg').textContent = s.message || '';
+      if (s.status === 'queued' || !s.stage || s.stage === 'queued') setStage('queued');
+      else if (order.indexOf(s.stage) > -1) setStage(s.stage);
+      var idx = order.indexOf(s.stage);
+      document.querySelectorAll('#rail li').forEach(function (li, i) {
+        li.classList.toggle('on', i === idx && s.status === 'running');
+        li.classList.toggle('ok', idx > -1 && i < idx);
+      });
+      var log = $('log'), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      log.innerHTML = (s.log || []).map(function (l) {
+        return '<div><span class="t">' + esc(l.t) + '</span><span class="s">' + esc(STEP[l.stage] || l.stage) + '</span>' + esc(l.msg) + '</div>';
+      }).join('');
+      if (atBottom) log.scrollTop = log.scrollHeight;
+      readCounters(s.log || []);
+      if (s.hdfs) $('c-lake').textContent = size(s.hdfs.bytes);
+      if (s.status === 'done') return finish(true, s);
+      if (s.status === 'failed') return finish(false, s);
+      setTimeout(poll, 2000);
+    }).catch(function () { setTimeout(poll, 4000); });
+  }
+  poll();
+})();
+</script>
+{% endblock %}

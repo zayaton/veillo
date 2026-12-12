@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Watch a new market' if mode == 'new' else 'Edit ' ~ p.name }}{% endblock %}
+{% block crumbs %}<span>/</span><b>{{ 'New market' if mode == 'new' else p.name }}</b>{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% block main %}
+<form method="post" class="np">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <!-- ===================================================== live preview (left, sticky) -->
+  <aside class="np-side">
+    <div class="np-steps"><span class="on">1 · Your market</span><span>2 · Where to look</span><span>3 · What to follow</span></div>
+    <h1 data-split>{{ 'Which market do you want to watch?' if mode == 'new' else 'Edit your market' }}</h1>
+    <p>Answer a few questions. We use them to find the right websites, news and indicators for you.</p>
+
+    <div class="np-card" aria-live="polite">
+      <span class="np-card-k">Your market at a glance</span>
+      <b id="pv-name">{{ p.name or 'Untitled market' }}</b>
+      <div class="np-vs">
+        <span class="pav you" id="pv-you">{{ (p.company.name or '?')[:1]|upper }}</span>
+        <span class="pvs-x">vs</span>
+        <span id="pv-comps"></span>
+      </div>
+      <div class="np-kw" id="pv-kw"></div>
+      <div class="np-meta" id="pv-meta"></div>
+    </div>
+  </aside>
+
+  <!-- ===================================================== the questions -->
+  <div class="np-main">
+
+    <section class="np-q">
+      <span class="np-n">01</span>
+      <div>
+        <h2>What do you want to find out?</h2>
+        <div class="np-fields">
+          <label class="np-f"><span>Give this market a name</span>
+            <input type="text" id="name" name="name" value="{{ p.name }}" placeholder="Running shoes · US" required></label>
+          <label class="np-f"><span>Which industry?</span>
+            <input type="text" id="domain" name="domain" value="{{ p.domain }}" placeholder="Sportswear, telecom, banking…"></label>
+          <label class="np-f full"><span>Your goal, in one sentence</span>
+            <textarea id="goal" name="goal" rows="2" placeholder="Compare our running range with the main brands: prices, image, and what the press says">{{ p.goal }}</textarea></label>
+        </div>
+        <p class="np-lbl">What matters most to you? <em>pick as many as you like</em></p>
+        <div class="np-tiles">
+          {% for k, label in objectives.items() %}
+          <label class="np-tile"><input type="checkbox" name="objectives" value="{{ k }}" {{ 'checked' if k in (p.objectives or []) }}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <label class="np-f full" style="margin-top:18px"><span>Anything we should know? <em>optional</em></span>
+          <textarea id="context" name="context" rows="2" placeholder="We launch a cheaper line in January; a competitor had a product recall last month">{{ p.context or '' }}</textarea></label>
+      </div>
+    </section>
+
+    <section class="np-q">
+      <span class="np-n">02</span>
+      <div>
+        <h2>Who are you, and who are you up against?</h2>
+        <div class="np-fields">
+          <label class="np-f"><span>Your company</span>
+            <input type="text" id="company_name" name="company_name" value="{{ p.company.name }}" placeholder="Decathlon" required></label>
+          <label class="np-f"><span>Other names people use for it <em>optional</em></span>
+            <input type="text" id="company_aliases" name="company_aliases" value="{{ p.company.aliases|join(', ') }}" placeholder="Kiprun, Kalenji"></label>
+        </div>
+        <p class="np-lbl">Your competitors <em>up to 6 works best</em></p>
+        <div id="comps" class="np-comps">
+        {% for c in p.competitors %}
+          <div class="comp-row">
+            <input type="text" name="comp_name" value="{{ c.name }}" placeholder="Competitor">
+            <input type="text" name="comp_aliases" value="{{ c.aliases|join(', ') }}" placeholder="Other names (optional)">
+            <button type="button" class="icon-btn" title="Remove">×</button>
+          </div>
+        {% endfor %}
+        </div>
+        <button type="button" class="np-add" id="add-comp">+ Add a competitor</button>
+      </div>
+    </section>
+
+    <section class="np-q">
+      <span class="np-n">03</span>
+      <div>
+        <h2>What words should we listen for?</h2>
+        <label class="np-f full"><span>Words and phrases, separated by commas <em>English or French</em></span>
+          <input type="text" id="keywords" name="keywords" value="{{ p.keywords|join(', ') }}" placeholder="running shoes, trail, carbon plate, marathon" required></label>
+        <p class="np-lbl">Topics you care about</p>
+        <div class="np-chips">
+          {% for k, label in topics.items() %}
+          <label class="np-chip"><input type="checkbox" name="topics" value="{{ k }}" {{ 'checked' if k in p.topics }}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="np-q">
+      <span class="np-n">04</span>
+      <div>
+        <h2>Where, and how far back?</h2>
+        <div class="np-fields">
+          <label class="np-f"><span>Region</span>
+            <select id="region" name="region">
+              {% for k, label in regions.items() %}<option value="{{ k }}" {{ 'selected' if p.region == k }}>{{ label }}</option>{% endfor %}
+            </select></label>
+          <label class="np-f"><span>Look back over</span>
+            <select id="time_range" name="time_range">
+              {% for k, label in time_ranges.items() %}<option value="{{ k }}" {{ 'selected' if p.time_range == k }}>{{ label }}</option>{% endfor %}
+            </select></label>
+        </div>
+        <p class="np-lbl">Languages</p>
+        <div class="np-chips">
+          <label class="np-chip"><input type="checkbox" name="languages" value="en" {{ 'checked' if 'en' in p.languages }}><span>English</span></label>
+          <label class="np-chip"><input type="checkbox" name="languages" value="fr" {{ 'checked' if 'fr' in p.languages }}><span>Français</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="np-q">
+      <span class="np-n">05</span>
+      <div>
+        <h2>When should we warn you?</h2>
+        <div class="np-alerts">
+          <label class="np-alert"><input type="checkbox" name="alert_price_gap_on" {{ 'checked' if p.alerts.price_gap }}>
+            <span>When a competitor is more than <input type="number" name="alert_price_gap" min="1" max="90" step="1" value="{{ (p.alerts.price_gap or 15)|int }}">% cheaper than you</span></label>
+          <label class="np-alert"><input type="checkbox" name="alert_sentiment_drop_on" {{ 'checked' if p.alerts.sentiment_drop }}>
+            <span>When opinion about someone drops
+              <select name="alert_sentiment_drop">
+                {% for v, l in [(0.1, 'a little'), (0.2, 'clearly'), (0.3, 'a lot')] %}<option value="{{ v }}" {{ 'selected' if (p.alerts.sentiment_drop or 0.2) == v }}>{{ l }}</option>{% endfor %}
+              </select></span></label>
+          <label class="np-alert"><input type="checkbox" name="alert_mention_spike" {{ 'checked' if p.alerts.mention_spike }}>
+            <span>When someone is suddenly talked about much more than usual</span></label>
+          <label class="np-alert"><input type="checkbox" name="alert_rising_keyword" {{ 'checked' if p.alerts.rising_keyword }}>
+            <span>When a new subject suddenly takes off</span></label>
+        </div>
+      </div>
+    </section>
+
+    <div class="np-foot">
+      <a class="btn ghost" href="{{ url_for('projects.list_projects') }}">Cancel</a>
+      <button class="btn primary lg" data-magnet="0.2">{{ 'Next: where to look' if mode == 'new' else 'Save and review the sources' }} <span class="arrow">→</span></button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var PAL = ['#2F6FDB', '#16A085', '#8E5BD8', '#D99A1E', '#C0392B', '#5B6476', '#1F9BB8'];
+  var box = document.getElementById('comps');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function bindRow(row) { row.querySelector('button').onclick = function () { row.remove(); preview(); }; }
+  Array.prototype.forEach.call(box.children, bindRow);
+  document.getElementById('add-comp').addEventListener('click', function () {
+    if (box.children.length >= 8) return;
+    var row = document.createElement('div');
+    row.className = 'comp-row';
+    row.innerHTML = '<input type="text" name="comp_name" placeholder="Competitor">' +
+      '<input type="text" name="comp_aliases" placeholder="Other names (optional)">' +
+      '<button type="button" class="icon-btn" title="Remove">×</button>';
+    bindRow(row);
+    box.appendChild(row);
+    if (window.gsap) gsap.from(row, { y: -8, autoAlpha: 0, duration: 0.35, ease: 'power2.out' });
+    row.querySelector('input').focus();
+  });
+  if (!box.children.length) document.getElementById('add-comp').click();
+
+  // live preview of the market on the left
+  function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+  function preview() {
+    document.getElementById('pv-name').textContent = val('name') || 'Untitled market';
+    document.getElementById('pv-you').textContent = (val('company_name') || '?').charAt(0).toUpperCase();
+    var comps = Array.prototype.map.call(box.querySelectorAll('input[name=comp_name]'), function (i) { return i.value.trim(); }).filter(Boolean);
+    document.getElementById('pv-comps').innerHTML = comps.length ? comps.map(function (c, i) {
+      return '<span class="pav" style="background:' + PAL[i % PAL.length] + '" title="' + esc(c) + '">' + esc(c.charAt(0).toUpperCase()) + '</span>';
+    }).join('') : '<span class="muted">no competitor yet</span>';
+    var kw = val('keywords').split(',').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 8);
+    document.getElementById('pv-kw').innerHTML = kw.map(function (k) { return '<span>' + esc(k) + '</span>'; }).join('');
+    var r = document.getElementById('region'), t = document.getElementById('time_range');
+    document.getElementById('pv-meta').textContent = (val('company_name') ? val('company_name') + ' vs ' + (comps.join(', ') || '…') + ' · ' : '') +
+      r.options[r.selectedIndex].text + ' · ' + t.options[t.selectedIndex].text.toLowerCase();
+  }
+  document.querySelector('.np').addEventListener('input', preview);
+  document.querySelector('.np').addEventListener('change', preview);
+  preview();
+})();
+</script>
+{% endblock %}

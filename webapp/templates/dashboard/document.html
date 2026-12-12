@@ -1,0 +1,24 @@
+{% extends "dashboard/_layout.html" %}
+{% block heading %}{{ d.title or 'Article' }}{% endblock %}
+{% block subheading %}{{ d.news_source or d.domain }} · {{ d.published_at|date }} · {{ d.lang|upper }} · <a href="{{ d.url }}" target="_blank" rel="noopener">open the original ↗</a>{% endblock %}
+{% block content %}
+<div class="grid g-21" style="align-items:start">
+  <div class="panel"><div class="pb" style="white-space:pre-wrap;font-size:var(--fs-md);line-height:1.65;max-height:70vh;overflow:auto">{{ d.text }}</div></div>
+  <div class="panel">
+    <div class="ph"><h3>What we understood</h3></div>
+    <div class="pb">
+      <div class="sum-line"><span>Tone</span><span class="pill {{ d.sentiment_label }}">{{ d.sentiment_label }}</span></div>
+      <div class="sum-line"><span>Kind</span><b>{{ type_names.get(d.source_type, d.source_type) }}</b></div>
+      <div class="sum-line"><span>About</span><span>{{ d.mentions|join(', ') or '–' }}</span></div>
+      <div class="sum-line"><span>Subjects</span><span>{{ d.topics|join(', ') or '–' }}</span></div>
+      <div class="sum-line"><span>Published in</span><b>{{ d.copies or 1 }} place{{ 's' if (d.copies or 1) > 1 }}</b></div>
+      {% if d.price %}<div class="sum-line"><span>Price</span><b>{{ d.price }} {{ d.currency or '' }}</b></div>{% endif %}
+      {% set KIND = {'ORG': 'company', 'PER': 'person', 'PERSON': 'person', 'LOC': 'place', 'GPE': 'place', 'PRODUCT': 'product'} %}
+      <h4 class="small muted" style="margin:14px 0 6px">Companies, people and places named</h4>
+      {% for e in d.entities or [] %}<span class="tag">{{ e.split(':', 1)[1] }}<b>{{ KIND.get(e.split(':', 1)[0], e.split(':', 1)[0]|lower) }}</b></span>{% else %}<span class="muted small">–</span>{% endfor %}
+      <h4 class="small muted" style="margin:14px 0 6px">Things it talks about</h4>
+      {% for a in d.aspects or [] %}<span class="tag">{{ a }}</span>{% else %}<span class="muted small">–</span>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

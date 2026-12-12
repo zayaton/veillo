@@ -1,0 +1,70 @@
+<!doctype html>
+{# Never shown on screen: WeasyPrint turns this page into the downloadable daily / weekly report. #}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ p.name }} · {{ r.label }}</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm 14mm 16mm 14mm;
+    @bottom-left { content: "Veillo · {{ p.name }} · {{ r.label }}"; font: 7.5pt "DejaVu Sans"; color: #7D8290; }
+    @bottom-right { content: "page " counter(page) " / " counter(pages); font: 7.5pt "DejaVu Sans"; color: #7D8290; } }
+  body { font: 9pt/1.45 "DejaVu Sans", sans-serif; color: #191C24; }
+  .bar { height: 5pt; width: 50pt; background: #E4572E; margin-bottom: 10pt; }
+  .kicker { font-size: 8pt; color: #7D8290; text-transform: uppercase; letter-spacing: 1pt; }
+  h1 { font-size: 20pt; margin: 2pt 0 4pt; letter-spacing: -0.4pt; }
+  .meta { color: #4B505C; font-size: 8.5pt; margin-bottom: 10pt; }
+  h2 { font-size: 11.5pt; margin: 14pt 0 6pt; padding-bottom: 3pt; border-bottom: 1.2pt solid #191C24; }
+  table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+  th { text-align: left; font-size: 7.5pt; color: #4B505C; border-bottom: 1pt solid #191C24; padding: 4pt 5pt; }
+  td { border-bottom: 0.5pt solid #DFE1E7; padding: 4pt 5pt; vertical-align: top; }
+  th.n, td.n { text-align: right; }
+  td .f { display: block; color: #7D8290; font-size: 6.8pt; }
+  .d { display: block; font-size: 7pt; color: #7D8290; }
+  .good { color: #128A6C; } .bad { color: #CF3B2B; }
+  .you { color: #E4572E; font-weight: 600; }
+  ul { margin: 0; padding-left: 14pt; } li { margin: 2pt 0; }
+  .cols { width: 100%; } .cols td { border: 0; padding: 0 10pt 0 0; width: 50%; }
+  .tag { display: inline-block; border: 0.5pt solid #C6C9D2; padding: 1pt 5pt; margin: 0 3pt 3pt 0; font-size: 7.5pt; }
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<div class="kicker">{{ rep.freq_label }} competitive intelligence report{{ ' · in progress' if not r.complete }}</div>
+<h1>{{ r.label }}</h1>
+<div class="meta">{{ p.name }} · {{ company }} vs {{ entities[1:]|join(', ') }} · {{ r.totals.documents or 0 }} new documents
+  ({{ r.totals.news or 0 }} news) · generated {{ generated.strftime('%d %b %Y %H:%M') }} UTC</div>
+
+<table class="cols"><tr>
+  <td><h2>What changed</h2>
+    {% if rep.highlights %}<ul>{% for h in rep.highlights %}<li class="{{ h.dir }}">{{ h.text }}</li>{% endfor %}</ul>
+    {% else %}No significant move on your indicators.{% endif %}</td>
+  <td><h2>Threshold alerts</h2>
+    {% if rep.alerts %}<ul>{% for a in rep.alerts %}<li class="{{ 'bad' if a.severity == 'warning' }}">{{ a.message }}</li>{% endfor %}</ul>
+    {% else %}No threshold crossed.{% endif %}</td>
+</tr></table>
+
+<h2>Indicators: value and change vs the previous {{ 'day' if rep.freq == 'daily' else 'week' }}</h2>
+<table>
+  <thead><tr><th>Indicator</th>{% for e in entities %}<th class="n">{% if e == company %}<span class="you">{{ e }}</span>{% else %}{{ e }}{% endif %}</th>{% endfor %}</tr></thead>
+  {% for row in rep.rows %}
+  <tr><td><b>{{ row.ind.label }}</b><span class="f">{{ row.ind.formula }}</span></td>
+    {% for c in row.cells %}<td class="n">{{ c.text }}<span class="d {{ c.dir }}">{{ c.delta }}</span></td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+
+<table class="cols"><tr>
+  <td><h2>Rising keywords</h2>
+    {% for k in r.keywords %}<span class="tag">{{ k.keyword }} {{ k.prev }}→{{ k.n }}</span>{% else %}Not enough dated texts.{% endfor %}
+    <h2>Price moves</h2>
+    {% if r.price_moves %}<table>{% for mv in r.price_moves[:10] %}
+      <tr><td>{{ mv.product_name|truncate(50) }}<span class="f">{{ mv.entity }}</span></td><td class="n">{{ mv.prev_price }} → {{ mv.price }} {{ mv.currency or '' }}</td>
+        <td class="n {{ 'bad' if mv.change_pct < 0 else 'good' }}">{{ '%+.1f'|format(mv.change_pct) }}%</td></tr>{% endfor %}</table>
+    {% else %}No price change in this period.{% endif %}</td>
+  <td><h2>Headlines</h2>
+    {% if r.headlines %}<table>{% for h in r.headlines %}
+      <tr><td>{{ h.title|truncate(110) }}<span class="f">{{ h.news_source or h.source_type }} · {{ (h.published_at or '')[:10] }} · {{ h.url|truncate(70) }}</span></td>
+        <td class="n {{ 'good' if h.sentiment_label == 'positive' else ('bad' if h.sentiment_label == 'negative') }}">{{ h.sentiment_label }}</td></tr>{% endfor %}</table>
+    {% else %}No dated article in this period.{% endif %}</td>
+</tr></table>
+</body>
+</html>

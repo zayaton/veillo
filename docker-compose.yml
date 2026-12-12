@@ -1,0 +1,91 @@
+# Veillo: the whole platform in 7 containers.  Start everything with:  docker compose up -d --build
+name: veillo
+
+# Shared settings for every container built from our own image (see Dockerfile)
+x-app: &app
+  build: .
+  image: veillo-app:latest
+  env_file: .env
+  user: root
+  volumes:
+    - ./:/app            # our code, live (no rebuild needed after a code change)
+  restart: unless-stopped
+
+services:
+  # ---------- Storage layer: HDFS (raw data lake + clean data + results) ----------
+  namenode:
+    image: apache/hadoop:3.3.6
+    hostname: namenode
+    user: root
+    command: ["hdfs", "namenode"]
+    env_file: ./hadoop.env
+    environment:
+      ENSURE_NAMENODE_DIR: /data/name      # formats HDFS the first time only
+    ports:
+      - "9870:9870"                        # NameNode web UI: http://localhost:9870
+    volumes:
+      - namenode:/data
+    restart: unless-stopped
+
+  datanode:
+    image: apache/hadoop:3.3.6
+    hostname: datanode
+    user: root
+    command: ["hdfs", "datanode"]
+    env_file: ./hadoop.env
+    depends_on: [namenode]
+    volumes:
+      - datanode:/data
+    restart: unless-stopped
+
+  # ---------- Storage layer: MongoDB (accounts, projects, jobs, documents, results) ----------
+  mongo:
+    image: mongo:7.0
+    hostname: mongo
+    ports:
+      - "27017:27017"                      # so MongoDB Compass can connect from the PC
+    volumes:
+      - mongo:/data/db
+    restart: unless-stopped
+
+  # ---------- Processing + Intelligence: Spark standalone cluster ----------
+  spark-master:
+    <<: *app
+    hostname: spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master",
+              "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
+    ports:
+      - "8080:8080"                        # Spark master UI: http://localhost:8080
+
+  spark-worker:
+    <<: *app
+    hostname: spark-worker
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker",
+              "spark://spark-master:7077", "--cores", "4", "--memory", "4g", "--webui-port", "8081"]
+    depends_on: [spark-master]
+    ports:
+      - "8081:8081"                        # Spark worker UI
+
+  # ---------- Presentation layer: the Flask website ----------
+  web:
+    <<: *app
+    hostname: web
+    command: ["gunicorn", "-w", "2", "--threads", "4", "--timeout", "180",
+              "-b", "0.0.0.0:5000", "webapp:create_app()"]
+    depends_on: [mongo, namenode]
+    ports:
+      - "5000:5000"                        # Veillo: http://localhost:5000
+
+  # ---------- The pipeline worker: takes jobs from the queue and runs the 4 stages ----------
+  worker:
+    <<: *app
+    hostname: worker
+    command: ["python3", "-m", "pipeline.worker"]
+    depends_on: [mongo, namenode, datanode, spark-master, spark-worker]
+    ports:
+      - "4040:4040"                        # Spark application UI while a job runs
+
+volumes:
+  namenode:
+  datanode:
+  mongo:

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Your markets{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% block main %}
+<div class="pl-wrap">
+<header class="pl-head">
+  <div>
+    <h1 data-split>Hello, {{ current_user.name.split(' ')[0] }}.</h1>
+    <p>{% if projects %}You are watching <b>{{ projects|length }} market{{ 's' if projects|length > 1 }}</b>. Open one to see what changed.
+       {% else %}Let's set up the first market you want to watch.{% endif %}</p>
+  </div>
+  {% if projects %}<a class="btn primary lg" href="{{ url_for('projects.new_project') }}" data-magnet="0.25">{{ icon('plus') }} Watch a new market</a>{% endif %}
+</header>
+
+<div class="pl-grid">
+  {% for p in projects %}
+  {% set s = summary.get(p._id|string, {}) %}
+  {% set href = url_for('projects.progress', pid=p._id) if p.status in ['running', 'queued'] else (url_for('dashboard.home', pid=p._id) if p.last_run_id else url_for('projects.urls', pid=p._id)) %}
+  <article class="pcard {{ 'live' if p.status in ['running', 'queued'] }}">
+    <a class="pcard-link" href="{{ href }}" aria-label="Open {{ p.name }}"></a>
+    <div class="pcard-top">
+      {% if p.status in ['running', 'queued'] %}<span class="pstate run"><i></i>Updating · {{ (p.progress or {}).pct or 0 }}%</span>
+      {% elif p.status == 'failed' %}<span class="pstate bad">Last update failed</span>
+      {% elif p.last_run_id %}<span class="pstate ok">Up to date</span>
+      {% else %}<span class="pstate">Not started</span>{% endif %}
+      {% if p.monitoring and p.monitoring.report and not p.monitoring.paused %}<span class="prhythm">{{ 'Daily' if p.monitoring.report == 'daily' else 'Weekly' }} report</span>{% endif %}
+      <div class="dd">
+        <button class="icon-btn" data-dd title="More">•••</button>
+        <div class="dd-menu">
+          <a href="{{ url_for('projects.edit_project', pid=p._id) }}">Edit the project</a>
+          <a href="{{ url_for('projects.urls', pid=p._id) }}">Change where we look</a>
+          {% if p.urls and p.status not in ['running', 'queued'] %}
+          <form method="post" action="{{ url_for('projects.rerun', pid=p._id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button>Update now<span class="d-sub">Collects what's new since last time</span></button></form>
+          {% endif %}
+          <hr>
+          <form method="post" action="{{ url_for('projects.delete', pid=p._id) }}" data-confirm="Delete “{{ p.name }}” and all its data?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button style="color:var(--bad)">Delete</button></form>
+        </div>
+      </div>
+    </div>
+
+    <h2>{{ p.name }}</h2>
+    <p class="pdomain">{{ p.domain or 'Your market' }}{% if p.region %} · {{ region_label(p.region) }}{% endif %}</p>
+
+    <div class="pvs">
+      <span class="pav you" title="{{ p.company.name }} (you)">{{ p.company.name[:1]|upper }}</span>
+      <span class="pvs-x">vs</span>
+      {% for c in p.competitors[:5] %}<span class="pav" style="background:{{ palette[loop.index0 % palette|length] }}" title="{{ c.name }}">{{ c.name[:1]|upper }}</span>{% endfor %}
+      <span class="pvs-names">{{ p.company.name }} vs {{ p.competitors|map(attribute='name')|join(', ') }}</span>
+    </div>
+
+    <dl class="pnums">
+      <div><dt>Your share of the conversation</dt><dd>{{ '%.0f'|format(100 * s.share) ~ '%' if s.share is not none and s.share is defined else '–' }}</dd></div>
+      <div><dt>Alerts</dt><dd class="{{ 'hot' if s.alerts }}">{{ s.alerts if s.alerts is defined else '–' }}</dd></div>
+      <div><dt>Articles &amp; posts read</dt><dd>{{ s.docs|num if s.docs else '–' }}</dd></div>
+    </dl>
+    <div class="pfoot">{% if p.runs %}Updated {{ p.runs[-1].finished_at|ago }}{% else %}Choose where to look to start{% endif %}<span class="arrow">→</span></div>
+  </article>
+  {% endfor %}
+
+  <a class="pcard pnew" href="{{ url_for('projects.new_project') }}">
+    <span class="pnew-plus">+</span>
+    <b>Watch a new market</b>
+    <span>Your company, a few competitors, and what you want to know. Two minutes.</span>
+  </a>
+</div>
+</div>
+{% endblock %}

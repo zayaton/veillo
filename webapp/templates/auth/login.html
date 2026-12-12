@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<div class="auth">
+  {% include "auth/_brand.html" %}
+  <div class="form-side" style="position:relative">
+    <a class="back" href="{{ url_for('landing') }}">← Back to the site</a>
+    <form method="post" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="kicker">Welcome back</span>
+      <h2>Sign in</h2>
+      <p class="lead">Your projects and their reports are where you left them.</p>
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+      {% endwith %}
+      <div class="field"><label class="lbl" for="email">Work email</label>
+        <input type="email" id="email" name="email" value="{{ email }}" required autofocus></div>
+      <div class="field"><label class="lbl" for="password">Password</label>
+        <input type="password" id="password" name="password" required></div>
+      <div class="field"><label class="check"><input type="checkbox" name="remember" checked> Keep me signed in</label></div>
+      <button class="btn primary lg" style="width:100%">Sign in</button>
+      <p class="switch">New to Veillo? <a href="{{ url_for('auth.signup') }}">Create an account</a></p>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/threads.js') }}"></script>{% endblock %}

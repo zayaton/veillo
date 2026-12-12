@@ -1,0 +1,71 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, tip %}
+{% block heading %}Prices{% endblock %}
+{% block subheading %}The prices shown on your competitors' online shops, compared with yours.{% endblock %}
+{% block content %}
+{% if not R.prices %}
+<div class="panel"><div class="empty"><b>No price found yet</b>
+  Add the shop or product pages of your competitors on the <a href="{{ url_for('projects.urls', pid=p._id) }}">Where we look</a> page, then update.</div></div>
+{% else %}
+<div class="grid g-12" style="margin-bottom:16px;align-items:start">
+  <div class="panel">
+    <div class="ph"><h3>Who is cheaper?</h3>{{ tip('Typical price of each brand, with yours = 100. Below 100 = cheaper than you, above 100 = more expensive.') }}</div>
+    <div class="pb flush">
+      <table class="data sortable">
+        <thead><tr><th>Brand</th><th class="num">Products</th><th class="num">Typical price</th><th class="num">vs you (= 100)</th><th class="num">Average discount</th></tr></thead>
+        <tbody>
+        {% for r in R.price_index %}
+          <tr><td>{{ ent(r.entity, colors, company) }}</td><td class="num">{{ r.products }}</td>
+            <td class="num">{{ r.median_price|num(2) }} <span class="muted small">{{ r.currency }}</span></td>
+            <td class="num" data-v="{{ r.index_vs_company or 0 }}">{% if r.index_vs_company is not none %}<span class="delta {{ 'down' if r.index_vs_company < 100 and r.entity != company else 'up' if r.index_vs_company > 100 }}">{{ r.index_vs_company|round|int }}</span>{% else %}–{% endif %}</td>
+            <td class="num">{{ (r.avg_discount_pct ~ '%') if r.avg_discount_pct else '–' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>Typical price of each brand</h3></div>
+    <div class="pb"><div class="chart-box sm"><canvas id="ch-prices"></canvas></div></div>
+  </div>
+</div>
+
+{% if R.price_matches %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="ph"><h3>Similar products, side by side</h3>{{ tip('Your products next to competitor products with a similar name.') }}</div>
+  <div class="pb flush t-scroll">
+    <table class="data sortable">
+      <thead><tr><th>Your product</th><th class="num">Your price</th><th>Competitor</th><th>Their product</th><th class="num">Their price</th><th class="num">Difference</th><th class="num">How similar</th></tr></thead>
+      <tbody>
+      {% for m in R.price_matches %}
+        <tr><td class="wrap">{{ m.company_product }}</td><td class="num">{{ m.company_price|num(2) }}</td>
+          <td>{{ ent(m.entity, colors, company) }}</td><td class="wrap">{{ m.competitor_product }}</td>
+          <td class="num">{{ m.competitor_price|num(2) }}</td>
+          <td class="num" data-v="{{ m.gap_pct }}"><span class="delta {{ 'down' if m.gap_pct < 0 else 'up' }}">{{ '%+.1f'|format(m.gap_pct) }}%</span></td>
+          <td class="num">{{ (100 * m.similarity)|round|int }}%</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="ph"><h3>All products</h3><span class="sub">{{ R.prices|length }} products</span></div>
+  <div class="pb flush t-scroll">
+    <table class="data sortable">
+      <thead><tr><th>Brand</th><th>Product</th><th class="num">Price</th><th class="num">Was</th><th class="num">Discount</th><th data-nosort></th></tr></thead>
+      <tbody>
+      {% for r in R.prices|sort(attribute='price') %}
+        <tr data-row-entity="{{ r.entity }}"><td>{{ ent(r.entity, colors, company) }}</td><td class="wrap">{{ r.product_name }}</td>
+          <td class="num">{{ r.price|num(2) }} <span class="muted small">{{ r.currency or '' }}</span></td>
+          <td class="num muted">{{ r.old_price|num(2) if r.old_price else '–' }}</td>
+          <td class="num">{% if r.discount_pct %}<span class="pill good plain">−{{ r.discount_pct }}%</span>{% else %}–{% endif %}</td>
+          <td><a class="small" href="{{ r.url }}" target="_blank" rel="noopener">see it ↗</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

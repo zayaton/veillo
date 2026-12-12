@@ -1,0 +1,70 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import icon, tip %}
+{% block heading %}Insights{% endblock %}
+{% block subheading %}{{ p.goal or 'What the data says about your market' }}{% endblock %}
+{% block content %}
+{% set wide = ['heatmap', 'line', 'area', 'table', 'treemap'] %}
+
+<div class="panel ins-answer" style="margin-bottom:16px">
+  <div class="ph">
+    <h3>{{ 'In short' if plan.summary else 'Your market at a glance' }}</h3>
+    <span class="grow"></span>
+    <form method="post" action="{{ url_for('dashboard.generate_insights', pid=p._id, run=request.args.get('run')) }}"
+          onsubmit="var b=this.querySelector('button');b.disabled=true;b.lastChild.textContent=' Writing…';">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn sm" title="Write a new summary and choose the charts again">{{ icon('play') }}<span> {{ 'Rewrite' if plan.source == 'groq' else 'Explain it to me' }}</span></button>
+    </form>
+  </div>
+  <div class="pb">
+    {% if plan.summary %}
+      <p class="ins-summary">{{ plan.summary }}</p>
+      {% if plan.recommendations %}
+      <div class="ins-reco-h">What we suggest</div>
+      <ol class="ins-reco">{% for r in plan.recommendations %}<li>{{ r }}</li>{% endfor %}</ol>
+      {% endif %}
+    {% else %}
+      <p class="ins-summary muted">
+        The written summary isn't ready for this update, so we show the main charts.
+        Click <b>Explain it to me</b> to get a summary of your market and a short explanation under each chart.
+      </p>
+    {% endif %}
+    {% if plan.generated_at %}<div class="ins-meta"><span>Written {{ plan.generated_at|date('%d %b %Y, %H:%M') }} · every number comes from the articles, posts and pages we read</span></div>{% endif %}
+  </div>
+</div>
+
+<div class="grid g-2 ins-grid">
+  {% for c in charts %}
+  <div class="panel ins-card {{ 'span2' if c.type in wide or (c.type == 'table' and c.data.columns|length > 4) }}">
+    <div class="ph">
+      <span class="ins-n num">{{ '%02d'|format(loop.index) }}</span>
+      <h3>{{ c.title }}</h3>
+    </div>
+    <div class="pb">
+      {% if c.type == 'table' %}
+        <div class="t-scroll ins-table">
+          <table class="data sortable">
+            <thead><tr>{% for h in c.data.columns %}<th class="{{ 'num' if not loop.first }}">{{ h }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for row in c.data.rows %}<tr>{% for v in row %}
+              <td class="{{ 'num' if not loop.first }}" {% if v is number %}data-v="{{ v }}"{% endif %}>{{ v if v is not none else '–' }}</td>
+            {% endfor %}</tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="chart-box ins-box {{ 'tall' if c.type in ['heatmap', 'treemap', 'radar', 'bubble'] }}"><canvas id="ins-{{ loop.index0 }}"></canvas></div>
+      {% endif %}
+      <p class="ins-text">{{ c.insight }}</p>
+    </div>
+  </div>
+  {% else %}
+  <div class="panel span2"><div class="empty"><b>No chart available</b>This run did not produce enough data.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>window.INSIGHTS = {{ charts|tojson }};</script>
+<script src="{{ url_for('static', filename='js/vendor/chartjs-chart-matrix.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/chartjs-chart-treemap.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/vendor/chartjs-plugin-datalabels.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/insights.js') }}"></script>
+{% endblock %}

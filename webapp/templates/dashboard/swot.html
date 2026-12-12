@@ -1,0 +1,27 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import evidence %}
+{% block heading %}Strengths &amp; weaknesses{% endblock %}
+{% block subheading %}Where you stand against your competitors. Every point links to the articles behind it.{% endblock %}
+{% block content %}
+{% set names = {'S': 'Strengths', 'W': 'Weaknesses', 'O': 'Opportunities', 'T': 'Threats'} %}
+{% set subs = {'S': 'where ' ~ company ~ ' does better', 'W': 'where ' ~ company ~ ' does worse',
+               'O': 'your competitors’ weak spots, subjects on the rise', 'T': 'competitors gaining ground'} %}
+<div class="swot">
+{% for q in 'SWOT' %}
+  {% set items = (R.swot or [])|selectattr('quadrant', 'equalto', q)|list %}
+  <div class="panel quad {{ q }}">
+    <div class="ph"><h3>{{ names[q] }}</h3><span class="sub">{{ subs[q] }}</span><span class="grow"></span><span class="num small muted">{{ items|rejectattr('title', 'equalto', 'No strong signal')|list|length }}</span></div>
+    <div class="pb flush">
+      {% for s in items %}
+        <div class="swot-item">
+          <div class="h"><b>{{ s.title }}</b></div>
+          <p>{{ s.detail }}</p>
+          {{ evidence(s.evidence) }}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</div>
+<p class="small muted" style="margin-top:14px">A point appears only when the difference is clear and comes from several articles.</p>
+{% endblock %}

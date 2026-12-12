@@ -1,0 +1,138 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_macros.html" import ent, senti, tip %}
+{% block heading %}Where they talk{% endblock %}
+{% block subheading %}Where the market talks about you: every kind of source, social media, countries, public interest and official figures.{% endblock %}
+{% block content %}
+{% set k = (R.kpis or [{}])[0] %}
+<div class="kpis" style="margin-bottom:16px">
+  <div class="kpi"><div class="k-l">Places we found you {{ tip('Websites, Google News, world press, YouTube, Mastodon…') }}</div>
+    <div class="k-v">{{ k.channels or mix|map(attribute='platform')|unique|list|length }}</div>
+    <div class="k-s">different channels</div></div>
+  {% for t, label in [('news', 'News'), ('social', 'Social posts'), ('video', 'Videos'), ('pdf', 'PDF documents'), ('filing', 'Official filings'), ('upload', 'Your files')] %}
+  {% if by_type.get(t) or t in ['news', 'social'] %}
+  <div class="kpi"><div class="k-l">{{ label }}</div><div class="k-v">{{ (by_type.get(t) or 0)|num }}</div>
+    <div class="k-s">in the project's time range</div></div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<div class="grid g-21" style="margin-bottom:16px">
+  <div class="panel">
+    <div class="ph"><h3>Articles and posts per channel</h3></div>
+    <div class="pb"><div class="chart-box"><canvas id="ch-mix"></canvas></div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>By kind of source</h3></div>
+    <div class="pb"><div class="chart-box"><canvas id="ch-types"></canvas></div></div>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:16px">
+  <div class="ph"><h3>Social media</h3><span class="sub">posts about each brand · reactions = likes, shares and comments (views for videos)</span></div>
+  {% if R.social %}
+  <div class="grid g-12" style="gap:0">
+    <div class="pb" style="border-right:1px solid var(--line-soft)"><div class="chart-box"><canvas id="ch-social"></canvas></div></div>
+    <div class="pb flush t-scroll" style="max-height:320px">
+      <table class="data sortable">
+        <thead><tr><th>Platform</th><th>Brand</th><th class="num">Posts</th><th class="num">Reactions</th><th class="num">Tone</th></tr></thead>
+        <tbody>
+        {% for r in R.social %}
+          <tr><td><span class="plat-badge"><i style="background:{{ plat_colors.get(r.platform, '#888') }}"></i>{{ plat_labels.get(r.platform, r.platform) }}</span></td>
+            <td>{{ ent(r.entity, colors, company) }}</td><td class="num">{{ r.posts }}</td>
+            <td class="num" data-v="{{ r.engagement or 0 }}">{{ r.engagement|num }}</td>
+            <td class="num" data-v="{{ r.avg_sentiment or 0 }}">{{ senti(r.avg_sentiment) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty"><b>No social post yet</b>Switch on YouTube, Mastodon, Reddit, Bluesky or Telegram on the <a href="{{ url_for('projects.urls', pid=p._id) }}">Where we look</a> page.</div>
+  {% endif %}
+</div>
+
+<div class="grid g-21" style="margin-bottom:16px">
+  <div class="panel">
+    <div class="ph"><h3>Who writes about the market, and from where</h3><span class="sub">the country of each newspaper</span></div>
+    {% if R.countries %}
+    <div class="pb"><div class="world" id="world"></div>
+      <div class="map-legend"><span>fewer articles</span><i></i><span>more</span></div></div>
+    {% else %}
+    <div class="empty"><b>No country data</b>The map comes from the world press source: switch it on in Where we look.</div>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>Top countries</h3></div>
+    <div class="pb flush t-scroll" style="max-height:360px">
+      <table class="data">
+        <thead><tr><th>Country</th><th class="num">Articles</th><th class="num">Tone</th><th>Most covered</th></tr></thead>
+        <tbody>{% for c in (R.countries or [])[:20] %}
+          <tr><td>{{ c.country }}</td><td class="num">{{ c.docs }}</td><td class="num">{{ senti(c.avg_sentiment) }}</td>
+            <td>{% if c.top_entity %}{{ ent(c.top_entity, colors, company) }}{% else %}<span class="muted">–</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted">–</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:16px">
+  <div class="ph"><h3>Public interest</h3><span class="sub">how many people look each brand up on Wikipedia every day · dotted line = where it's heading next month</span></div>
+  {% if pageviews %}
+  <div>
+    <div class="pb"><div class="chart-box lg"><canvas id="ch-views"></canvas></div></div>
+    <div class="pb flush" style="border-top:1px solid var(--line-soft)">
+      <table class="data">
+        <thead><tr><th>Brand</th><th class="num">Visits per day (last month)</th><th class="num">vs the month before</th><th class="num">Expected next month</th></tr></thead>
+        <tbody>{% for r in pageviews %}
+          <tr><td>{{ ent(r.entity, colors, company) }}</td><td class="num">{{ r.avg_30d|num }}</td>
+            <td class="num" style="color:{{ 'var(--good)' if (r.change_pct or 0) > 0 else 'var(--bad)' }}">{{ '%+.0f'|format(r.change_pct) if r.change_pct is not none else '–' }}%</td>
+            <td class="num">{{ r.forecast_30d|num }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty"><b>No data yet</b>Switch on Public interest in Where we look.</div>
+  {% endif %}
+</div>
+
+<div class="grid g-2">
+  <div class="panel">
+    <div class="ph"><h3>Official figures</h3><span class="sub">revenue published by competitors listed in the US</span></div>
+    {% if financials %}
+    <div class="pb"><div class="chart-box"><canvas id="ch-fin"></canvas></div></div>
+    <div class="pb flush t-scroll" style="max-height:260px">
+      <table class="data">
+        <thead><tr><th>Brand</th><th>Figure</th><th>Period ending</th><th class="num">Amount</th><th class="num">vs a year before</th></tr></thead>
+        <tbody>{% for f in financials|reverse %}{% if loop.index <= 24 %}
+          <tr><td>{{ ent(f.entity, colors, company) }}</td><td class="small">{{ {'revenue_year': 'Yearly revenue', 'revenue_quarter': 'Quarterly revenue', 'net_income_year': 'Yearly profit', 'net_income_quarter': 'Quarterly profit'}.get(f.metric, f.metric|replace('_', ' ')) }}</td><td class="small">{{ f.period_end|date }}</td>
+            <td class="num">{{ f.value|num }} <span class="muted">{{ f.unit }}</span></td>
+            <td class="num" style="color:{{ 'var(--good)' if (f.yoy_pct or 0) > 0 else 'var(--bad)' }}">{{ '%+.1f'|format(f.yoy_pct) ~ '%' if f.yoy_pct is not none else '–' }}</td></tr>
+        {% endif %}{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><b>No official figures</b>None of the brands publishes official figures in the US (private or non-US companies), or Official figures is switched off.</div>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>Your own figures</h3><span class="sub">numeric columns of the files you uploaded</span></div>
+    {% if uploaded %}
+    <div class="pb flush"><table class="data">
+      <thead><tr><th>About</th><th>Column</th><th class="num">Values</th><th class="num">Latest</th><th class="num">Trend per day</th></tr></thead>
+      <tbody>{% for r in uploaded %}
+        <tr><td>{{ r.entity }}</td><td>{{ r.metric }}</td><td class="num">{{ r.points }}</td><td class="num">{{ r.last_value|num(2) }}</td>
+          <td class="num">{{ '%+.3f'|format(r.slope_per_day) if r.slope_per_day is not none else '–' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><b>No uploaded figures</b>Upload a CSV or Excel file with a date column and numbers (e.g. monthly sales) in Where we look.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>window.CHAN = {{ chan_data|tojson }}; window.CHAN.world = "{{ url_for('static', filename='js/vendor/world-110m.json') }}";</script>
+<script src="{{ url_for('static', filename='js/channels.js') }}"></script>
+{% endblock %}

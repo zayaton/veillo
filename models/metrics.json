@@ -1,0 +1,173 @@
+{
+  "en": {
+    "dataset_size": 4846,
+    "train": 3876,
+    "test": 970,
+    "train_seconds": 1.4,
+    "model": {
+      "accuracy": 0.7505,
+      "macro_f1": 0.7113,
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "confusion_matrix": [
+        [
+          84,
+          25,
+          12
+        ],
+        [
+          23,
+          465,
+          88
+        ],
+        [
+          24,
+          70,
+          179
+        ]
+      ]
+    },
+    "vader_baseline": {
+      "accuracy": 0.5299,
+      "macro_f1": 0.4816,
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "confusion_matrix": [
+        [
+          39,
+          34,
+          48
+        ],
+        [
+          38,
+          290,
+          248
+        ],
+        [
+          23,
+          65,
+          185
+        ]
+      ]
+    },
+    "top_features": {
+      "negative": [
+        "down",
+        "decreased",
+        "fell",
+        "staff",
+        "lower",
+        "result",
+        "down from",
+        "negative",
+        "dropped",
+        "decreased to",
+        "off",
+        "lay",
+        "had",
+        "fall",
+        "to eur"
+      ],
+      "neutral": [
+        "is",
+        "approximately",
+        "no",
+        "includes",
+        "not",
+        "development",
+        "stake",
+        "power",
+        "include",
+        "will",
+        "range",
+        "net sales",
+        "business",
+        "acquired",
+        "sell"
+      ],
+      "positive": [
+        "increase",
+        "increased",
+        "up",
+        "rose",
+        "up from",
+        "grew",
+        "leading",
+        "signed",
+        "rose to",
+        "positive",
+        "improved",
+        "agreement",
+        "our",
+        "awarded",
+        "growth"
+      ]
+    }
+  },
+  "fr": {
+    "dataset_size": 120000,
+    "train": 96000,
+    "test": 24000,
+    "train_seconds": 20.7,
+    "model": {
+      "accuracy": 0.9375,
+      "macro_f1": 0.9375,
+      "labels": [
+        "negative",
+        "positive"
+      ],
+      "confusion_matrix": [
+        [
+          11223,
+          764
+        ],
+        [
+          735,
+          11278
+        ]
+      ]
+    },
+    "top_features": {
+      "negative": [
+        "ennuyeux",
+        "ennui",
+        "mauvais",
+        "navet",
+        "déception",
+        "intérêt",
+        "ridicule",
+        "nul",
+        "plv",
+        "décevant",
+        "raté",
+        "malheureusement",
+        "mal",
+        "pas",
+        "éviter"
+      ],
+      "positive": [
+        "excellent",
+        "magnifique",
+        "superbe",
+        "bon film",
+        "parfaitement",
+        "très bon",
+        "pas mal",
+        "bravo",
+        "merveille",
+        "sublime",
+        "génial",
+        "beau film",
+        "parfait",
+        "remarquable",
+        "excellente"
+      ]
+    }
+  }
+}

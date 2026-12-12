@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Sources · {{ p.name }}{% endblock %}
+{% block crumbs %}<span>/</span><b>{{ p.name }}</b><span>/</span><span>Sources</span>{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% block main %}
+<div style="max-width:1320px;margin:0 auto">
+<div class="page-head">
+  <div class="t">
+    <div class="steps-line"><span>1 · Your market</span><span class="on">2 · Where to look</span><span>3 · What to follow</span></div>
+    <h1>Where should we <em>look</em>?</h1>
+    <p>Start with the websites you want to follow: we only read the sites you list here. Then choose where else to listen:
+       the press, social media, public reports and your own files.</p></div>
+  <div class="actions"><a class="btn ghost" href="{{ url_for('projects.edit_project', pid=p._id) }}">← Project settings</a></div>
+</div>
+
+<div class="grid g-21" style="align-items:start;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)">
+  <div>
+    <!-- ======================================================= 01 websites -->
+    <div class="sec-title"><span class="n">01</span><h2>Websites</h2><p>we suggest the official sites of you and your competitors, add any other</p></div>
+    {% if p.blocked_sites %}<div class="notice warn">{% for b in p.blocked_sites %}<div><b>{{ b.url|replace('https://', '') }}</b> could not be read last time: it {{ b.reason }}. Its news and social media are still followed.</div>{% endfor %}</div>{% endif %}
+    <div class="stack">
+      <div class="panel">
+        <div class="ph"><h3>Add a URL</h3><span class="sub">a competitor's site, an online shop, a blog, a press page…</span></div>
+        <div class="pb">
+          <form class="url-add" id="add-form">
+            <input type="text" id="add-url" placeholder="https://www.example.com/news" autocomplete="off">
+            <select id="add-owner">
+              <option value="">Not about one brand</option>
+              {% for e in entities %}<option value="{{ e }}">About {{ e }}{{ ' (you)' if loop.first }}</option>{% endfor %}
+            </select>
+            <button class="btn primary">Add &amp; check</button>
+          </form>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Websites we will read</h3><span class="sub" id="count-line"></span><span class="grow"></span>
+          <button class="btn sm ghost" id="refresh-sug" title="Ask Wikipedia again">Refresh suggestions</button></div>
+        <div class="pb flush t-scroll" style="max-height:none">
+          <table class="data" id="url-table">
+            <thead><tr><th style="width:34px"></th><th>Website</th><th>About</th><th>Type</th><th>What we found</th><th style="width:40px"></th></tr></thead>
+            <tbody><tr id="loading-row"><td colspan="6" class="muted">Looking for the official websites<span class="loading-dots"></span></td></tr></tbody>
+          </table>
+        </div>
+        <div class="pf">We check every website first: can we read it, does it show prices, does it have news, which social media it links to. Untick a row to skip it.</div>
+      </div>
+    </div>
+
+    <!-- ======================================================= 02 other connectors -->
+    <div class="sec-title"><span class="n">02</span><h2>Where else to listen</h2><p>switch on what matters for your market</p></div>
+    {% for cat, label in categories.items() %}
+    <div class="src-cat">
+      <span class="kicker">{{ label }}</span>
+      <div class="src-grid">
+        {% for s in catalogue if s.category == cat %}
+        {% set st = s.status %}
+        <label class="src-card {{ 'on' if chosen[s.id] }} {{ 'off-av' if not s.available }}">
+          <span class="nm">{{ s.label }}</span>
+          <span class="switch-t"><input type="checkbox" name="src_{{ s.id }}" form="launch-form" class="src-toggle"
+                 {{ 'checked' if chosen[s.id] }} {{ 'disabled' if not s.available }}><i></i></span>
+          <span class="ab">{{ s.about }}</span>
+          <span class="st"><span class="dot {{ st[0] }}"></span>{{ st[1] }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <div class="panel"><div class="pb unavail">
+      <span class="kicker" style="width:100%">Not available, and why</span>
+      {% for name, why in unavailable %}<span><b>{{ name }}</b> · {{ why }}</span>{% endfor %}
+    </div></div>
+
+    <!-- ======================================================= 03 social accounts -->
+    <div class="sec-title"><span class="n">03</span><h2>Social media accounts</h2><p>found on the websites, or added by you</p></div>
+    <div class="panel">
+      <div class="acc-list" id="acc-list"><div class="empty"><b>No account yet</b>Accounts appear here when a website links to them (usually in its footer).</div></div>
+      <form class="acc-add" id="acc-form">
+        <select id="acc-platform">
+          {% for k in accounts_labels.readable %}<option value="{{ k }}">{{ accounts_labels.labels[k] }}</option>{% endfor %}
+        </select>
+        <input type="text" id="acc-handle" placeholder="@channel, a channel URL or a t.me/ link" autocomplete="off">
+        <select id="acc-owner"><option value="">Not about one brand</option>{% for e in entities %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select>
+        <button class="btn">Add account</button>
+      </form>
+    </div>
+
+    <!-- ======================================================= 04 files -->
+    <div class="sec-title"><span class="n">04</span><h2>Your own files</h2><p>kept safely and read again at every update</p></div>
+    <div class="panel">
+      <label class="drop" id="drop">
+        <input type="file" id="file-input" multiple hidden accept=".pdf,.docx,.txt,.md,.csv,.tsv,.xlsx,.xls,.json,.jsonl,.xml,.rss,.html,.htm">
+        <b>Drop files here, or click to choose</b>
+        <span>Customer reviews, market studies, price lists, exports from your tools · up to {{ max_upload_mb }} MB each</span>
+        <span class="formats">PDF, Word, Excel, CSV and text files</span>
+      </label>
+      <div class="files" id="files"></div>
+      <div class="pf">A spreadsheet of customer reviews is read review by review. A spreadsheet with dates and numbers (e.g. monthly sales)
+        becomes a curve you can compare with the market.</div>
+    </div>
+  </div>
+
+  <!-- ======================================================= summary -->
+  <div class="stack" style="position:sticky;top:66px">
+    <form class="panel" method="post" action="{{ url_for('projects.launch', pid=p._id) }}" id="launch-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="urls_json" id="urls_json">
+      <input type="hidden" name="accounts_json" id="accounts_json">
+      <div class="ph"><h3>Your sources</h3></div>
+      <div class="pb">
+        <div class="sum-line"><span>Websites</span><b id="s-sites">0</b></div>
+        <div class="sum-line"><span>Other places we listen</span><b id="s-src">0</b></div>
+        <div class="sum-line"><span>Social media accounts</span><b id="s-acc">0</b></div>
+        <div class="sum-line"><span>Your files</span><b id="s-files">{{ (p.uploads or [])|length }}</b></div>
+        <div class="sum-line"><span>News searches</span><b>{{ queries|length }}</b></div>
+        <div class="sum-line"><span>Languages</span><b>{{ p.languages|join(' + ')|upper }}</b></div>
+        <div class="sum-line" style="border:0"><span>First update takes about</span><b id="s-time">–</b></div>
+        <button class="btn primary lg" style="width:100%;margin-top:14px" id="launch-btn">Continue: choose indicators <span class="arrow">→</span></button>
+      </div>
+    </form>
+    <div class="panel">
+      <div class="ph"><h3>What we search in the news</h3><span class="sub">{{ region_label(p.region) }}</span></div>
+      <div class="pb"><ul class="query-list">{% for q in queries %}<li>{{ q|plain_query }}</li>{% endfor %}</ul></div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.URLS_CFG = {
+    suggestions: "{{ url_for('projects.suggestions', pid=p._id) }}",
+    check: "{{ url_for('projects.check', pid=p._id) }}",
+    upload: "{{ url_for('projects.upload', pid=p._id) }}",
+    uploadDelete: "{{ url_for('projects.upload_delete', pid=p._id) }}",
+    entities: {{ entities|tojson }},
+    company: {{ p.company.name|tojson }},
+    accounts: {{ (p.social_accounts or [])|tojson }},
+    discovered: {{ (p.discovered_socials or [])|tojson }},
+    uploads: {{ (p.uploads or [])|tojson }},
+    labels: {{ accounts_labels.labels|tojson }},
+    readable: {{ accounts_labels.readable|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/urls.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sources.js') }}"></script>
+{% endblock %}

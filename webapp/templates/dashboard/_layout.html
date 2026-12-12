@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% set TAB_TITLES = {'insights': 'Insights', 'overview': 'Overview', 'channels': 'Where they talk', 'competitors': 'Competitors',
+  'trends': 'Trends', 'prices': 'Prices', 'swot': 'Strengths & weaknesses', 'alerts': 'Alerts', 'documents': 'Search articles', 'reports': 'Reports'} %}
+{% block title %}{{ TAB_TITLES.get(tab, tab|capitalize) }} · {{ p.name }}{% endblock %}
+{% block crumbs %}<span>/</span><b>{{ p.name }}</b><span>/</span><span>{{ TAB_TITLES.get(tab, tab|capitalize) }}</span>{% endblock %}
+
+{% block side %}
+{% set n_alerts = (R.alerts or [])|selectattr('severity', 'in', ['critical', 'warning'])|list|length %}
+<aside class="side">
+  <div class="proj">
+    <b title="{{ p.name }}">{{ p.name }}</b>
+    <span>{{ p.company.name }} vs {{ p.competitors|length }} competitor{{ 's' if p.competitors|length > 1 }}</span>
+  </div>
+  <div class="group">Your market</div>
+  <a class="item {{ 'on' if tab == 'insights' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='insights', run=request.args.get('run')) }}">{{ icon('target') }} Insights</a>
+  <a class="item {{ 'on' if tab == 'reports' }}" href="{{ url_for('dashboard.reports', pid=p._id) }}">{{ icon('calendar') }} Reports{% if p.monitoring and p.monitoring.collect in ['daily', 'weekly'] and not p.monitoring.paused %}<span class="live-tag">live</span>{% endif %}</a>
+  <a class="item {{ 'on' if tab == 'overview' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='overview', run=request.args.get('run')) }}">{{ icon('grid') }} Overview</a>
+  <a class="item {{ 'on' if tab == 'channels' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='channels', run=request.args.get('run')) }}">{{ icon('layers') }} Where they talk</a>
+  <a class="item {{ 'on' if tab == 'competitors' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='competitors', run=request.args.get('run')) }}">{{ icon('users') }} Competitors</a>
+  <a class="item {{ 'on' if tab == 'trends' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='trends', run=request.args.get('run')) }}">{{ icon('trend') }} Trends</a>
+  <a class="item {{ 'on' if tab == 'prices' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='prices', run=request.args.get('run')) }}">{{ icon('tag') }} Prices</a>
+  <div class="group">Act on it</div>
+  <a class="item {{ 'on' if tab == 'swot' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='swot', run=request.args.get('run')) }}">{{ icon('swot') }} Strengths &amp; weaknesses</a>
+  <a class="item {{ 'on' if tab == 'alerts' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='alerts', run=request.args.get('run')) }}">{{ icon('bell') }} Alerts{% if n_alerts %}<span class="count">{{ n_alerts }}</span>{% endif %}</a>
+  <a class="item {{ 'on' if tab == 'documents' }}" href="{{ url_for('dashboard.tab', pid=p._id, tab='documents', run=request.args.get('run')) }}">{{ icon('search') }} Search articles</a>
+  <div class="group">Setup</div>
+  <a class="item" href="{{ url_for('projects.urls', pid=p._id) }}">{{ icon('link') }} Where we look</a>
+  <a class="item" href="{{ url_for('projects.indicators_page', pid=p._id) }}">{{ icon('pulse') }} What we follow</a>
+  <a class="item" href="{{ url_for('projects.edit_project', pid=p._id) }}">{{ icon('gear') }} Settings</a>
+  <a class="item" href="{{ url_for('projects.list_projects') }}">{{ icon('folder') }} All my markets</a>
+</aside>
+{% endblock %}
+
+{% block main %}
+<div class="page-head">
+  <div class="t">
+    <h1>{% block heading %}{% endblock %}</h1>
+    <p>{% block subheading %}{% endblock %}</p>
+  </div>
+  <div class="actions">
+    {% if runs|length > 1 %}
+    <select class="run-select" onchange="location.search='?run='+this.value" title="Earlier updates">
+      {% for r in runs %}<option value="{{ r.run_id }}" {{ 'selected' if r.run_id == run_id }}>Update of {{ r.finished_at|date('%d %b %Y, %H:%M') }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <span class="small muted">Updated {{ run.finished_at|date('%d %b %Y, %H:%M') if run else run_id }}</span>
+    {% endif %}
+    <form method="post" action="{{ url_for('projects.rerun', pid=p._id) }}" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn" title="Look for what's new since the last update">{{ icon('play') }} Update now</button>
+    </form>
+    <div class="dd">
+      <a href="#" class="btn primary" data-dd>{{ icon('download') }} Export</a>
+      <div class="dd-menu">
+        <a href="{{ url_for('exports.export_pdf', pid=p._id, run=request.args.get('run')) }}"><span class="ext pdf">PDF</span><span>Report<span class="d-sub">Charts, strengths &amp; weaknesses, alerts</span></span></a>
+        <a href="{{ url_for('exports.export_xlsx', pid=p._id, run=request.args.get('run')) }}"><span class="ext xls">XLSX</span><span>Excel file<span class="d-sub">All the numbers, one sheet per subject</span></span></a>
+        <a href="{{ url_for('exports.export_csv', pid=p._id, run=request.args.get('run')) }}"><span class="ext csv">CSV</span><span>CSV files<span class="d-sub">For any other tool</span></span></a>
+      </div>
+    </div>
+  </div>
+</div>
+{% block content %}{% endblock %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DASH = {
+    colors: {{ colors|tojson }},
+    company: {{ company|tojson }},
+    entities: {{ entities|tojson }},
+    R: {{ {'share_of_voice': R.share_of_voice or [], 'sentiment_timeline': R.sentiment_timeline or [],
+           'price_index': R.price_index or [], 'topics': R.topics or [], 'prices': R.prices or []}|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% block extra_scripts %}{% endblock %}
+{% endblock %}

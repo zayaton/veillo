@@ -1,0 +1,55 @@
+{# Small reusable pieces of HTML (Jinja macros) #}
+
+{% macro icon(name) -%}
+{%- set paths = {
+  'grid': '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+  'users': '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.5c1.9.8 3 2.6 3 5.5"/>',
+  'trend': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  'tag': '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+  'swot': '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12 3v18M3 12h18"/>',
+  'bell': '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  'doc': '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  'target': '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  'search': '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  'folder': '<path d="M3 6h6l2 2h10v11H3z"/>',
+  'plus': '<path d="M12 5v14M5 12h14"/>',
+  'link': '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  'download': '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  'play': '<path d="M7 5l12 7-12 7z"/>',
+  'gear': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  'calendar': '<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  'pulse': '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  'layers': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+} -%}
+<svg viewBox="0 0 24 24" aria-hidden="true">{{ paths.get(name, '')|safe }}</svg>
+{%- endmacro %}
+
+{% macro ent(name, colors, company) -%}
+<span class="ent"><i style="background:{{ colors.get(name, '#8A8FA0') }}"></i>{{ name }}{% if name == company %} <span class="you">YOU</span>{% endif %}</span>
+{%- endmacro %}
+
+{% macro sentbar(pos, neu, neg) -%}
+{%- set tot = (pos or 0) + (neu or 0) + (neg or 0) -%}
+{%- if tot > 0 -%}
+<div class="stack-bar" title="{{ pos }} positive · {{ neu }} neutral · {{ neg }} negative">
+  <b class="s-pos" style="width:{{ 100 * pos / tot }}%"></b><b class="s-neu" style="width:{{ 100 * neu / tot }}%"></b><b class="s-neg" style="width:{{ 100 * neg / tot }}%"></b>
+</div>
+{%- else -%}<span class="muted">–</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro senti(v) -%}
+{%- if v is none -%}<span class="muted">–</span>
+{#- opinion for people: a word, then the balance from -100 (all negative) to +100 (all positive) -#}
+{%- else -%}{%- set w = 'Very positive' if v > 0.3 else ('Positive' if v > 0.1 else ('Neutral' if v >= -0.1 else ('Negative' if v >= -0.3 else 'Very negative'))) -%}
+<span class="op" style="color:{{ 'var(--good)' if v > 0.1 else ('var(--bad)' if v < -0.1 else 'var(--text-2)') }}" title="Opinion balance from −100 (all negative) to +100 (all positive)">{{ w }} <small class="num">{{ '%+d'|format((v * 100)|round|int) }}</small></span>{%- endif -%}
+{%- endmacro %}
+
+{% macro tip(text) -%}<span class="info-dot" data-tip="{{ text }}">i</span>{%- endmacro %}
+
+{% macro evidence(items) -%}
+{%- if items -%}
+<details class="ev"><summary>See {{ items|length }} source{{ 's' if items|length > 1 }}</summary>
+  <ol>{% for e in items %}<li><a href="{{ e.url }}" target="_blank" rel="noopener">{{ (e.title or e.url)|truncate(110) }}</a></li>{% endfor %}</ol>
+</details>
+{%- endif -%}
+{%- endmacro %}

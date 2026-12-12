@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+training/datasets/*
+!training/datasets/.gitkeep
+*.log
+.DS_Store
+.idea/
+.vscode/
