@@ -27,6 +27,42 @@ def own_project_or_404(pid):
     return p
 
 
+def focus_of_form(f):
+    """The priorities and topics as the form's script keeps them (hidden field focus_json)."""
+    from pipeline.analysis import focus
+    try:
+        raw = json.loads(f.get("focus_json") or "{}")
+    except ValueError:
+        raw = {}
+    fc = focus.clean(raw)
+    fc["source"] = raw.get("source") if raw.get("source") in ("groq", "default", "expert") else "expert"
+    chosen_p = [p for p in fc["priorities"] if p["on"]]
+    chosen_t = [t for t in fc["topics"] if t["on"]]
+    objectives = []
+    for p in chosen_p:
+        objectives += [b for b in p["base"] if b not in objectives]
+    return {"focus": fc, "objectives": objectives,
+            "priorities": [{"label": p["label"], "base": p["base"]} for p in chosen_p],
+            "topic_defs": [{"label": t["label"], "words": t["words"], "base": t["base"]} for t in chosen_t],
+            "topics": [t["label"] for t in chosen_t]}
+
+
+def focus_for_form(project):
+    """What the form shows: the saved suggestions, or (older projects) the fixed lists ticked as before."""
+    from pipeline.analysis import focus
+    if project.get("focus"):
+        return project["focus"]
+    if not project.get("_id"):
+        return {"priorities": [], "topics": [], "source": None}
+    d = focus.defaults()
+    objs, tops = set(project.get("objectives") or []), set(project.get("topics") or [])
+    for p in d["priorities"]:
+        p["on"] = p["base"][0] in objs
+    for t in d["topics"]:
+        t["on"] = t["base"] in tops
+    return d
+
+
 def form_to_project(f):
     names = f.getlist("comp_name")
     aliases = f.getlist("comp_aliases")
@@ -38,13 +74,11 @@ def form_to_project(f):
         "name": f.get("name", "").strip(),
         "domain": f.get("domain", "").strip(),
         "goal": f.get("goal", "").strip(),
-        "objectives": [o for o in f.getlist("objectives") if o in OBJECTIVES],
         "context": f.get("context", "").strip(),
         "company": {"name": f.get("company_name", "").strip(),
                     "aliases": parse_list(f.get("company_aliases"))},
         "competitors": competitors,
         "keywords": parse_list(f.get("keywords")),
-        "topics": [t for t in f.getlist("topics") if t in TOPICS],
         "region": f.get("region") if f.get("region") in REGION_LABELS else "global",
         "languages": [l for l in f.getlist("languages") if l in ("en", "fr")] or ["en", "fr"],
         "time_range": f.get("time_range") if f.get("time_range") in TIME_RANGES else "6m",
@@ -54,6 +88,7 @@ def form_to_project(f):
             "mention_spike": bool(f.get("alert_mention_spike")),
             "rising_keyword": bool(f.get("alert_rising_keyword")),
         },
+        **focus_of_form(f),
     }
 
 
@@ -71,14 +106,14 @@ def validate(p):
 
 DEFAULT_FORM = {"name": "", "domain": "", "goal": "", "objectives": [], "context": "", "company": {"name": "", "aliases": []},
                 "competitors": [{"name": "", "aliases": []}, {"name": "", "aliases": []}],
-                "keywords": [], "topics": ["pricing", "product", "market"], "region": "global",
+                "keywords": [], "topics": [], "region": "global",
                 "languages": ["en", "fr"], "time_range": "6m",
                 "alerts": {"price_gap": 15, "sentiment_drop": 0.2, "mention_spike": True,
                            "rising_keyword": True}}
 
 
 def form_context(project, mode):
-    return dict(p=project, mode=mode, regions=REGION_LABELS, topics=TOPICS, objectives=OBJECTIVES,
+    return dict(p=project, mode=mode, regions=REGION_LABELS, focus=focus_for_form(project),
                 time_ranges={"1m": "Last month", "3m": "Last 3 months", "6m": "Last 6 months",
                              "12m": "Last 12 months"})
 
@@ -98,7 +133,7 @@ def list_projects():
         summary[str(p["_id"])] = {"docs": ((rows.get("kpis") or [{}])[0]).get("documents"),
                                   "share": sov.get("share"), "alerts": len(rows.get("alerts") or [])}
     return render_template("projects/list.html", projects=projects, summary=summary,
-                           palette=["#2F6FDB", "#16A085", "#8E5BD8", "#D99A1E", "#C0392B", "#5B6476", "#1F9BB8"])
+                           palette=["#12A27E", "#E0912B", "#8A5CD6", "#D9475A", "#5D6B7E", "#2BA9C9", "#B08A2E"])
 
 
 @bp.route("/projects/new", methods=["GET", "POST"])
@@ -113,6 +148,19 @@ def new_project():
         flash(err, "error")
         return render_template("projects/new.html", **form_context(p, "new"))
     return render_template("projects/new.html", **form_context(DEFAULT_FORM, "new"))
+
+
+@bp.route("/projects/focus/suggest", methods=["POST"])
+@login_required
+def focus_suggest():
+    """The form asks: what should matter for THIS industry and goal? (Groq, fixed lists as fallback)"""
+    from pipeline.analysis import focus
+    d = request.get_json(silent=True) or {}
+    info = {k: str(d.get(k) or "")[:600] for k in ("domain", "goal", "context", "company", "region")}
+    info["competitors"] = [str(c)[:60] for c in (d.get("competitors") or [])][:8]
+    info["keywords"] = [str(k)[:60] for k in (d.get("keywords") or [])][:12]
+    out = focus.suggest(info)
+    return jsonify({k: out.get(k) for k in ("source", "priorities", "topics", "error")})
 
 
 @bp.route("/projects/<pid>/edit", methods=["GET", "POST"])
@@ -144,11 +192,13 @@ def urls(pid):
     entities = [project["company"]["name"]] + [c["name"] for c in project.get("competitors", [])]
     from pipeline.acquisition.news_rss import build_queries
     queries = [q for _, q in build_queries(project, TIME_RANGES.get(project.get("time_range"), 183))]
-    catalogue = [dict(id=s.id, label=s.label, category=s.category, fmt=s.fmt, about=s.about,
-                      available=s.available(), status=sources.status(s)) for s in sources.CATALOGUE]
+    from storage import credentials
+    creds = credentials.load(current_user.id)
+    catalogue = [dict(id=s.id, label=s.label, category=s.category, fmt=s.fmt, about=s.about, platform=s.platform,
+                      available=s.available(creds), status=sources.status(s, creds)) for s in sources.CATALOGUE]
     return render_template("projects/urls.html", p=project, entities=entities, queries=queries,
-                           catalogue=catalogue, categories=sources.CATEGORIES, chosen=sources.selection(project),
-                           unavailable=sources.UNAVAILABLE, accounts_labels=accounts_labels(),
+                           catalogue=catalogue, categories=sources.CATEGORIES, chosen=sources.selection(project, creds),
+                           accounts_labels=accounts_labels(),
                            max_upload_mb=current_app.config["MAX_CONTENT_LENGTH"] // 1_000_000)
 
 
@@ -228,6 +278,40 @@ def check(pid):
                         "error": str(e)})
 
 
+# ------------------------------------------------------------------ the expert's news feeds (RSS)
+@bp.route("/projects/<pid>/feeds/check", methods=["POST"])
+@login_required
+def feed_check(pid):
+    """A feed address or a newspaper's website -> the feed we found, its name and freshness."""
+    own_project_or_404(pid)
+    from pipeline.acquisition import news_rss
+    url = ((request.get_json(silent=True) or {}).get("url") or "").strip()
+    if not url:
+        return jsonify({"ok": False, "error": "Paste an address first"})
+    try:
+        return jsonify(news_rss.discover_feed(url))
+    except Exception as e:
+        current_app.logger.warning("feed check failed: %s", e)
+        return jsonify({"ok": False, "url": url, "error": "We couldn't read this address"})
+
+
+@bp.route("/projects/<pid>/feeds/suggest")
+@login_required
+def feed_suggest(pid):
+    """Newspapers that write most about the market (cached; ?refresh=1 to search again)."""
+    project = own_project_or_404(pid)
+    sug = project.get("feed_suggestions")
+    if sug is None or request.args.get("refresh"):
+        from pipeline.acquisition import news_rss
+        try:
+            sug = news_rss.suggest_feeds(project)
+        except Exception as e:
+            current_app.logger.warning("feed suggestions failed: %s", e)
+            sug = []
+        mongo.update_project(pid, {"feed_suggestions": sug})
+    return jsonify({"suggestions": sug, "feeds": project.get("feeds") or []})
+
+
 @bp.route("/projects/<pid>/launch", methods=["POST"])
 @login_required
 def launch(pid):
@@ -265,6 +349,18 @@ def launch(pid):
         if acc:
             acc["owner"] = a.get("owner") or None
             manual.append(acc)
+    try:
+        typed_feeds = json.loads(request.form.get("feeds_json") or "[]")
+    except ValueError:
+        typed_feeds = []
+    feeds, seen_f = [], set()
+    for f in typed_feeds if isinstance(typed_feeds, list) else []:
+        u = (f.get("url") or "").strip() if isinstance(f, dict) else ""
+        if u.startswith(("http://", "https://")) and u not in seen_f:
+            seen_f.add(u)
+            feeds.append({"url": u, "title": str(f.get("title") or "")[:80], "site": str(f.get("site") or "")[:80],
+                          "selected": bool(f.get("selected", True)), "items": f.get("items"), "latest": f.get("latest")})
+    mongo.update_project(pid, {"feeds": feeds[:25]})
     mongo.update_project(pid, {"urls": clean, "sources": chosen, "social_accounts": manual[:30],
                                "accounts_curated": "accounts_json" in request.form})
     return redirect(url_for("projects.indicators_page", pid=pid))
@@ -317,7 +413,8 @@ def indicators_suggest(pid):
     from pipeline.analysis import indicators as ind
     project = own_project_or_404(pid)
     sug = project.get("indicator_suggestions")
-    key = [project.get("goal"), project.get("context"), project.get("objectives"), project.get("domain")]
+    key = [project.get("goal"), project.get("context"), project.get("objectives"), project.get("domain"),
+           [p["label"] for p in project.get("priorities") or []]]
     if not sug or sug.get("key") != key or request.args.get("refresh"):
         sug = ind.suggest(project)
         sug["key"] = key

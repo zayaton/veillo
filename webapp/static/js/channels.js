@@ -25,7 +25,7 @@
   var byType = {};
   (C.mix || []).forEach(function (r) { byType[r.source_type] = (byType[r.source_type] || 0) + r.docs; });
   var types = Object.keys(byType).sort(function (a, b) { return byType[b] - byType[a]; });
-  var TYPE_COL = { page: '#121318', product: '#D99A1E', news: '#2F6FDB', pdf: '#B83A2C', social: '#E4572E', video: '#C4302B', filing: '#5B6476', upload: '#8E5BD8' };
+  var TYPE_COL = { page: '#0D1630', product: '#E0912B', news: '#2347D9', pdf: '#D9475A', social: '#12A27E', video: '#C4302B', filing: '#5B6476', upload: '#8E5BD8' };
   el = document.getElementById('ch-types');
   if (el && types.length) {
     new Chart(el, { type: 'doughnut',
@@ -57,7 +57,7 @@
       var docs = {}, info = {};
       C.countries.forEach(function (c) { var n = C.mapNames[c.country] || c.country; docs[n] = c.docs; info[n] = c; });
       var max = Math.max.apply(null, Object.values(docs));
-      var lo = [251, 227, 217], mid = [228, 87, 46], hi = [122, 36, 18];
+      var lo = [251, 227, 217], mid = [18, 162, 126], hi = [122, 36, 18];
       function ramp(v) {       // log scale: a country with 1 article is still visible
         var t = Math.log(1 + v) / Math.log(1 + max), a = t < .5 ? lo : mid, b = t < .5 ? mid : hi, u = t < .5 ? t * 2 : (t - .5) * 2;
         return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * u); }).join(',') + ')';

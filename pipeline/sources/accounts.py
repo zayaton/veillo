@@ -5,8 +5,8 @@ They come from three places:
      to their social pages in the footer): url_checker.py calls find_in_links()
   2. found by the crawler on the pages it visits
   3. typed by the expert on the Sources page
-Only YouTube and Telegram accounts are READ (their public pages / feeds need no key); the other
-platforms are listed so the expert sees them, but their APIs are closed or paid.
+YouTube and Telegram accounts are read without a key. Facebook, Instagram and LinkedIn accounts
+are read with the expert's own keys (page "Connected accounts"); X and TikTok are searched by name.
 """
 import re
 from urllib.parse import urlparse
@@ -22,7 +22,7 @@ PATTERNS = [
 ]
 IGNORE = {"share", "sharer", "intent", "home", "watch", "embed", "joinchat", "login", "signup", "hashtag",
           "explore", "p", "reel", "results", "feed", "privacy", "legal", "help", "about", "tr", "dialog", "plugins"}
-READABLE = {"youtube", "telegram"}
+READABLE = {"youtube", "telegram", "facebook", "instagram", "linkedin", "x", "tiktok"}
 LABELS = {"youtube": "YouTube", "telegram": "Telegram", "x": "X", "instagram": "Instagram",
           "facebook": "Facebook", "tiktok": "TikTok", "linkedin": "LinkedIn"}
 

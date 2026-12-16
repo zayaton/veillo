@@ -173,7 +173,7 @@
     var side = document.querySelector('.side');
     if (!side || reduce || !hasGsap) return;
     var on = side.querySelector('a.item.on');
-    if (on) gsap.from(on, { backgroundColor: 'rgba(18,19,24,0)', color: '#4A4C55', duration: 0.6, ease: 'power2.out' });
+    if (on) gsap.from(on, { backgroundColor: 'rgba(13,22,48,0)', color: '#465066', duration: 0.6, ease: 'power2.out' });
   }
 
   function flash() {

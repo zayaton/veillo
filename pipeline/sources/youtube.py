@@ -10,7 +10,6 @@
        videos.list         their views, likes, comments (1 unit)
        commentThreads.list the viewers' comments of the most viewed videos (1 unit): real opinions
 """
-import os
 import re
 
 import feedparser
@@ -103,7 +102,8 @@ def collect(project, ctx):
         vids = channel_feed(a["handle"], a.get("owner"), cutoff)
         out += vids
         ctx["log"](f"YouTube: {len(vids)} videos in the time range on the channel {a['handle']}")
-    key = os.environ.get("YOUTUBE_API_KEY")
+    from pipeline.sources import keys
+    key = (keys.key(ctx, "youtube") or {}).get("api_key")
     if key:
         out += api_search(project, key, cutoff, ctx["log"])
     elif not chans:

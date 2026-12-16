@@ -6,6 +6,7 @@ so a page load is a couple of small MongoDB reads, not a Spark job.
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from pipeline.analysis import focus
 from storage import mongo
 from storage.schemas import TOPICS
 
@@ -13,7 +14,7 @@ bp = Blueprint("dashboard", __name__)
 TABS = ["insights", "overview", "channels", "competitors", "trends", "prices", "swot", "alerts", "documents"]
 
 # Fixed colour per entity: the company always gets the accent colour, competitors get the next ones.
-PALETTE = ["#E4572E", "#2F6FDB", "#16A085", "#8E5BD8", "#D99A1E", "#C0392B", "#5B6476", "#1F9BB8"]
+PALETTE = ["#2347D9", "#12A27E", "#E0912B", "#8A5CD6", "#D9475A", "#5D6B7E", "#2BA9C9", "#B08A2E"]
 
 
 def load(pid):
@@ -29,7 +30,7 @@ def load(pid):
     colors = {e: PALETTE[i % len(PALETTE)] for i, e in enumerate(entities)}
     run = next((r for r in runs if r["run_id"] == run_id), None)
     ctx = {"entities": entities, "colors": colors, "company": project["company"]["name"],
-           "run": run, "runs": list(reversed(runs)), "run_id": run_id, "topics_labels": TOPICS}
+           "run": run, "runs": list(reversed(runs)), "run_id": run_id, "topics_labels": focus.topic_labels(project)}
     return project, run_id, R, ctx
 
 
@@ -72,11 +73,13 @@ def tab(pid, tab):
 PLATFORM_LABELS = {"website": "Websites", "google_news": "Google News", "site_rss": "Sites' news feeds", "gdelt": "World press",
                    "youtube": "YouTube", "reddit": "Reddit", "mastodon": "Mastodon", "bluesky": "Bluesky",
                    "telegram": "Telegram", "hackernews": "Hacker News", "lemmy": "Lemmy", "sec_edgar": "Official figures",
-                   "file": "Your files"}
-PLATFORM_COLORS = {"website": "#121318", "google_news": "#2F6FDB", "site_rss": "#5B8DEF", "gdelt": "#1F9BB8",
-                   "youtube": "#C4302B", "reddit": "#E4572E", "mastodon": "#6364FF", "bluesky": "#1185FE",
-                   "telegram": "#2A9FD8", "hackernews": "#D99A1E", "lemmy": "#16A085", "sec_edgar": "#5B6476",
-                   "file": "#8E5BD8"}
+                   "file": "Your files", "expert_rss": "Your newspapers", "x": "X", "facebook": "Facebook",
+                   "instagram": "Instagram", "tiktok": "TikTok", "linkedin": "LinkedIn"}
+PLATFORM_COLORS = {"website": "#0D1630", "google_news": "#2347D9", "site_rss": "#7D95EA", "gdelt": "#1F9BB8",
+                   "youtube": "#C4302B", "reddit": "#FF4500", "mastodon": "#6364FF", "bluesky": "#1185FE",
+                   "telegram": "#2A9FD8", "hackernews": "#E0912B", "lemmy": "#12A27E", "sec_edgar": "#5B6476",
+                   "file": "#8E5BD8", "expert_rss": "#0E9F8A", "x": "#0F1419", "facebook": "#1877F2",
+                   "instagram": "#D62976", "tiktok": "#25F4EE", "linkedin": "#0A66C2"}
 TYPE_LABELS = {"page": "Web pages", "product": "Products", "news": "News", "pdf": "PDF documents", "social": "Social posts",
                "video": "Videos", "filing": "Official filings", "upload": "Your files"}
 # GDELT country names -> names of the Natural Earth map (only the ones that differ)

@@ -46,8 +46,28 @@
       </div>
     </div>
 
-    <!-- ======================================================= 02 other connectors -->
-    <div class="sec-title"><span class="n">02</span><h2>Where else to listen</h2><p>switch on what matters for your market</p></div>
+    <!-- ======================================================= 02 the expert's news feeds (RSS) -->
+    <div class="sec-title"><span class="n">02</span><h2>Newspapers you trust</h2><p>their news feeds: we keep only the articles about your market</p></div>
+    <div class="stack">
+      <div class="panel">
+        <div class="ph"><h3>Add a news feed</h3><span class="sub">paste a feed address, or just the newspaper's website: we find its feed</span></div>
+        <div class="pb">
+          <form class="url-add feed-add" id="feed-form">
+            <input type="text" id="feed-url" placeholder="lesechos.fr, medias24.com/feed, a trade magazine…" autocomplete="off">
+            <button class="btn primary">Find &amp; check</button>
+          </form>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h3>Feeds we will read</h3><span class="sub" id="feed-count"></span><span class="grow"></span>
+          <button class="btn sm ghost" id="feed-refresh" title="Search the news again">Refresh suggestions</button></div>
+        <div class="feed-list" id="feed-list"><div class="empty"><b>Looking for the newspapers that cover your market<span class="loading-dots"></span></b></div></div>
+        <div class="pf">A news feed (RSS) is the list of latest articles a newspaper publishes for apps and readers. We read it at every update, and keep an article only if it names one of the brands or one of your keywords.</div>
+      </div>
+    </div>
+
+    <!-- ======================================================= 03 other connectors -->
+    <div class="sec-title"><span class="n">03</span><h2>Where else to listen</h2><p>switch on what matters for your market</p></div>
     {% for cat, label in categories.items() %}
     <div class="src-cat">
       <span class="kicker">{{ label }}</span>
@@ -59,19 +79,21 @@
           <span class="switch-t"><input type="checkbox" name="src_{{ s.id }}" form="launch-form" class="src-toggle"
                  {{ 'checked' if chosen[s.id] }} {{ 'disabled' if not s.available }}><i></i></span>
           <span class="ab">{{ s.about }}</span>
-          <span class="st"><span class="dot {{ st[0] }}"></span>{{ st[1] }}</span>
+          {% if s.platform and st[0] != 'ready' %}<a class="st st-link" href="{{ url_for('connections.page', back=request.path) }}#pf-{{ s.platform }}"><span class="dot {{ st[0] }}"></span>{{ st[1] }} →</a>
+          {% else %}<span class="st"><span class="dot {{ st[0] }}"></span>{{ st[1] }}</span>{% endif %}
         </label>
         {% endfor %}
       </div>
     </div>
     {% endfor %}
-    <div class="panel"><div class="pb unavail">
-      <span class="kicker" style="width:100%">Not available, and why</span>
-      {% for name, why in unavailable %}<span><b>{{ name }}</b> · {{ why }}</span>{% endfor %}
-    </div></div>
+    <a class="connect-cta" href="{{ url_for('connections.page', back=request.path) }}">
+      <span class="cc-icons">{% for pf in ['x', 'facebook', 'instagram', 'tiktok', 'linkedin'] %}<i class="pf-dot pf-{{ pf }}"></i>{% endfor %}</span>
+      <span class="cc-t"><b>Use your own social media accounts</b>Paste your access keys for X, Facebook, Instagram, TikTok, LinkedIn, Reddit… once: every project can use them.</span>
+      <span class="cc-go">Connected accounts →</span>
+    </a>
 
-    <!-- ======================================================= 03 social accounts -->
-    <div class="sec-title"><span class="n">03</span><h2>Social media accounts</h2><p>found on the websites, or added by you</p></div>
+    <!-- ======================================================= 04 social accounts -->
+    <div class="sec-title"><span class="n">04</span><h2>Social media accounts</h2><p>found on the websites, or added by you</p></div>
     <div class="panel">
       <div class="acc-list" id="acc-list"><div class="empty"><b>No account yet</b>Accounts appear here when a website links to them (usually in its footer).</div></div>
       <form class="acc-add" id="acc-form">
@@ -84,8 +106,8 @@
       </form>
     </div>
 
-    <!-- ======================================================= 04 files -->
-    <div class="sec-title"><span class="n">04</span><h2>Your own files</h2><p>kept safely and read again at every update</p></div>
+    <!-- ======================================================= 05 files -->
+    <div class="sec-title"><span class="n">05</span><h2>Your own files</h2><p>kept safely and read again at every update</p></div>
     <div class="panel">
       <label class="drop" id="drop">
         <input type="file" id="file-input" multiple hidden accept=".pdf,.docx,.txt,.md,.csv,.tsv,.xlsx,.xls,.json,.jsonl,.xml,.rss,.html,.htm">
@@ -105,9 +127,11 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="urls_json" id="urls_json">
       <input type="hidden" name="accounts_json" id="accounts_json">
+      <input type="hidden" name="feeds_json" id="feeds_json">
       <div class="ph"><h3>Your sources</h3></div>
       <div class="pb">
         <div class="sum-line"><span>Websites</span><b id="s-sites">0</b></div>
+        <div class="sum-line"><span>Newspapers you trust</span><b id="s-feeds">0</b></div>
         <div class="sum-line"><span>Other places we listen</span><b id="s-src">0</b></div>
         <div class="sum-line"><span>Social media accounts</span><b id="s-acc">0</b></div>
         <div class="sum-line"><span>Your files</span><b id="s-files">{{ (p.uploads or [])|length }}</b></div>
@@ -132,6 +156,9 @@
     check: "{{ url_for('projects.check', pid=p._id) }}",
     upload: "{{ url_for('projects.upload', pid=p._id) }}",
     uploadDelete: "{{ url_for('projects.upload_delete', pid=p._id) }}",
+    feedCheck: "{{ url_for('projects.feed_check', pid=p._id) }}",
+    feedSuggest: "{{ url_for('projects.feed_suggest', pid=p._id) }}",
+    feeds: {{ (p.feeds or [])|tojson }},
     entities: {{ entities|tojson }},
     company: {{ p.company.name|tojson }},
     accounts: {{ (p.social_accounts or [])|tojson }},
@@ -143,4 +170,5 @@
 </script>
 <script src="{{ url_for('static', filename='js/urls.js') }}"></script>
 <script src="{{ url_for('static', filename='js/sources.js') }}"></script>
+<script src="{{ url_for('static', filename='js/feeds.js') }}"></script>
 {% endblock %}

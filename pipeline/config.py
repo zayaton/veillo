@@ -1,4 +1,5 @@
 """The kitchen's internal settings. The expert never sees these: limits stay internal."""
+import os
 
 USER_AGENT = "VeilloBot/1.0 (+educational competitive-intelligence project; respects robots.txt)"
 BROWSER_HEADERS = {
@@ -16,6 +17,13 @@ MIN_DELAY_SECONDS = 1.0    # politeness: minimum delay between 2 requests to the
 MAX_CRAWL_DELAY = 5.0      # we accept a robots.txt Crawl-delay up to this value
 REQUEST_TIMEOUT = 12
 MAX_HTML_BYTES = 3_000_000
+
+# Scrapling (protected sites): see pipeline/acquisition/stealth.py
+SCRAPLING_STEALTH = os.environ.get("SCRAPLING_STEALTH", "on").strip().lower() not in ("off", "0", "false", "no")
+SCRAPLING_PROXIES = [p.strip() for p in os.environ.get("SCRAPLING_PROXIES", "").split(",") if p.strip()]
+CRAWLER = os.environ.get("CRAWLER", "veillo").strip().lower()
+STEALTH_MAX_PAGES = 25     # a stealth browser is slow (5-15 s a page): fewer pages for such a site
+STEALTH_TIMEOUT = 60       # seconds for one page, Cloudflare check included
 
 # News (RSS)
 MAX_NEWS_PER_QUERY = 60

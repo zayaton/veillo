@@ -1,11 +1,13 @@
 /* Veillo design tokens: every colour, font and size of the interface lives here.
    Change a value here and it changes everywhere.
 
-   Direction: an EDITORIAL intelligence tool, not a generic SaaS template.
-     - warm paper canvas + white sheets with hairline borders, almost square corners
-     - ink-black primary actions, ONE warm accent (vermilion) reserved for "you" and key moments
-     - Clash Display for titles and key numbers (confident, compact), Satoshi for everything else
-     - no gradients, no glass, no big rounded cards: density and hierarchy do the work (Semrush-like) */
+   Direction (v2, 2026-12-16): an EDITORIAL intelligence tool, not a generic SaaS template.
+     - cool paper canvas, white sheets; interactive cards sit on a solid tinted "sheet" offset
+       behind them (no blur, no glow, no gradient, no glass): they lift off it on hover
+     - COBALT BLUE is the brand: primary actions, the expert's company, focus, key moments
+     - JADE GREEN is the second colour, used sparingly: live, connected, done, the wordmark dot
+     - Clash Display for titles and key numbers, Satoshi for everything else
+     - density and hierarchy do the work (Semrush-like) */
 
 @font-face { font-family: "Satoshi"; src: url("../fonts/satoshi-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Satoshi"; src: url("../fonts/satoshi-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
@@ -31,49 +33,58 @@
   --fs-kpi: 30px;
 
   /* surfaces */
-  --canvas: #F3F1EC;          /* warm paper */
+  --canvas: #F1F3EF;          /* cool paper, a hint of green */
   --panel: #FFFFFF;
-  --panel-sunken: #F8F7F3;
-  --hover: #FAF9F6;
-  --line: #E4E0D7;
-  --line-soft: #EFECE5;
-  --line-strong: #CEC9BE;
-  --side: #F3F1EC;
-  --ink: #121318;             /* top bar, primary buttons, tooltips */
-  --ink-2: #23252D;
-  --ink-line: #2E313A;
+  --panel-sunken: #F6F8F4;
+  --hover: #F3F6FC;
+  --line: #DADFD8;
+  --line-soft: #E8ECE5;
+  --line-strong: #BFC6BD;
+  --side: #F1F3EF;
+  --ink: #0D1630;             /* deep navy: top bar, dark cards, tooltips */
+  --ink-2: #18234A;
+  --ink-line: #27325C;
 
   /* text */
-  --text: #16171C;
-  --text-2: #4A4C55;
-  --text-3: #85868E;
-  --text-inv: #ECEBE7;
-  --link: #1F5FCC;
+  --text: #121829;
+  --text-2: #465066;
+  --text-3: #7C8496;
+  --text-inv: #E8ECF6;
+  --link: #2347D9;
 
-  /* brand + data */
-  --accent: #E4572E;          /* vermilion: the expert's company, the single key action */
-  --accent-hover: #C9461F;
-  --accent-soft: #FBE9E2;
-  --blue: #2F6FDB;
-  --good: #11855F;
-  --good-soft: #E1F2EA;
-  --bad: #CC3A2A;
-  --bad-soft: #FAE6E2;
-  --warn: #A86F12;
+  /* brand */
+  --accent: #2347D9;          /* cobalt: the expert's company, primary actions, focus */
+  --accent-hover: #1A36B0;
+  --accent-soft: #E5EAFD;
+  --accent-ink: #12267A;
+  --green: #12A27E;           /* jade: live, connected, done (sparingly) */
+  --green-hover: #0C8467;
+  --green-soft: #DCF3EA;
+  --sheet: #CFD8F6;           /* the tinted sheet behind interactive cards */
+  --sheet-green: #BFE6D6;
+
+  /* data + states */
+  --blue: #2347D9;
+  --good: #12A27E;
+  --good-soft: #DCF3EA;
+  --bad: #D23F4A;
+  --bad-soft: #FBE5E6;
+  --warn: #B7791F;
   --warn-soft: #F8EED9;
-  --info: #2F6FDB;
-  --info-soft: #E5EDFA;
-  --neutral: #9A9BA2;
-  --neutral-soft: #EEECE6;
+  --info: #2347D9;
+  --info-soft: #E5EAFD;
+  --neutral: #98A0AE;
+  --neutral-soft: #ECEFEA;
 
   /* geometry */
-  --r-sm: 2px;
-  --r-md: 3px;
-  --r-lg: 4px;
+  --r-sm: 4px;
+  --r-md: 7px;
+  --r-lg: 11px;
   --side-w: 224px;
-  --top-h: 50px;
+  --top-h: 52px;
   --row-h: 38px;
   --gap: 16px;
-  --shadow-pop: 0 10px 30px rgba(18, 19, 24, .14), 0 1px 3px rgba(18, 19, 24, .08);
+  --lift: 4px;                /* how far a card sits above its sheet */
+  --shadow-pop: 0 12px 28px rgba(13, 22, 48, .14), 0 1px 3px rgba(13, 22, 48, .08);
   --ease: cubic-bezier(.2, .7, .2, 1);
 }

@@ -32,7 +32,7 @@ MIN_TYPES = 6        # at least this many different chart types
 MAX_PER_TYPE = 2     # never more than 2 charts of the same type
 
 SENT_COLORS = {"positive": "#128A6C", "neutral": "#C3C7D0", "negative": "#CF3B2B"}
-PALETTE = ["#E4572E", "#2F6FDB", "#16A085", "#8E5BD8", "#D99A1E", "#C0392B", "#5B6476", "#1F9BB8"]
+PALETTE = ["#2347D9", "#12A27E", "#E0912B", "#8A5CD6", "#D9475A", "#5D6B7E", "#2BA9C9", "#B08A2E"]
 
 # What each chart type is for (sent to the LLM so it picks the right one).
 CHART_TYPES = {
@@ -198,7 +198,7 @@ def ds_price_changes(R, C, ctype, entity):
     return {"shape": "pairs", "labels": [f"{r['product_name'][:30]} ({r['entity']})" for r in rows],
             "unit": f" {rows[0].get('currency') or ''}".rstrip(), "decimals": 2,
             "a": {"name": "Previous collection", "color": "#9AA0AE", "values": [_num(r["previous_price"]) for r in rows]},
-            "b": {"name": "Latest collection", "color": "#2F6FDB", "values": [_num(r["price"]) for r in rows]}}
+            "b": {"name": "Latest collection", "color": "#2347D9", "values": [_num(r["price"]) for r in rows]}}
 
 
 def ds_momentum(R, C, ctype, entity):
@@ -275,6 +275,7 @@ def ds_aspect_entity(R, C, ctype, entity):
 
 
 def _topic_label(t):
+    """Base topics: first word of their label. A project's own topics are already labels."""
     return TOPICS.get(t, t).split(" ")[0] if t in TOPICS else t
 
 
@@ -399,9 +400,9 @@ def ds_price_matches(R, C, ctype, entity):
         return None
     return {"shape": "pairs", "labels": [f"{r['company_product'][:28]} vs {r['entity']}" for r in m],
             "unit": "", "decimals": 2,
-            "a": {"name": C["company"], "color": C["colors"].get(C["company"], "#E4572E"),
+            "a": {"name": C["company"], "color": C["colors"].get(C["company"], "#2347D9"),
                   "values": [r["company_price"] for r in m]},
-            "b": {"name": "Competitor", "color": "#2F6FDB", "values": [r["competitor_price"] for r in m]}}
+            "b": {"name": "Competitor", "color": "#E0912B", "values": [r["competitor_price"] for r in m]}}
 
 
 def ds_price_drops(R, C, ctype, entity):
@@ -435,20 +436,21 @@ def ds_source_types(R, C, ctype, entity):
     if len(parts) < 2:
         return None
     return _cat([x[0] for x in parts], [x[1] for x in parts], " docs", 0,
-                ["#2F6FDB", "#16A085", "#D99A1E"][:len(parts)], "Articles and posts")
+                ["#2347D9", "#12A27E", "#E0912B"][:len(parts)], "Articles and posts")
 
 
 def ds_languages(R, C, ctype, entity):
     by = (R.get("kpis") or [{}])[0].get("by_lang") or {}
     if len(by) < 2:
         return None
-    return _cat([l.upper() for l in by], list(by.values()), " docs", 0, ["#2F6FDB", "#E4572E"], "Articles and posts")
+    return _cat([l.upper() for l in by], list(by.values()), " docs", 0, ["#2347D9", "#12A27E"], "Articles and posts")
 
 
-PLAT_LABELS = {"website": "Websites", "google_news": "Google News", "site_rss": "Sites' RSS", "gdelt": "GDELT",
+PLAT_LABELS = {"website": "Websites", "google_news": "Google News", "site_rss": "Sites' RSS", "expert_rss": "Your news feeds", "gdelt": "GDELT",
                "youtube": "YouTube", "reddit": "Reddit", "mastodon": "Mastodon", "bluesky": "Bluesky",
                "telegram": "Telegram", "hackernews": "Hacker News", "lemmy": "Lemmy", "sec_edgar": "SEC EDGAR",
-               "file": "Uploaded files"}
+               "file": "Uploaded files", "x": "X", "facebook": "Facebook", "instagram": "Instagram",
+               "tiktok": "TikTok", "linkedin": "LinkedIn"}
 
 
 def ds_channels(R, C, ctype, entity):
@@ -475,7 +477,7 @@ def ds_social_reach(R, C, ctype, entity):
     if ctype == "heatmap":
         cells = [[next((r["posts"] for r in rows if r["entity"] == e and r["platform"] == p), 0) for p in plats] for e in ents]
         return _matrix(ents, [PLAT_LABELS.get(p, p) for p in plats], cells, " posts", 0, "count")
-    colors = ["#E4572E", "#2F6FDB", "#16A085", "#8E5BD8", "#D99A1E", "#C0392B", "#5B6476", "#1F9BB8"]
+    colors = ["#2347D9", "#12A27E", "#E0912B", "#8A5CD6", "#D9475A", "#5D6B7E", "#2BA9C9", "#B08A2E"]
     tot = {e: sum(r["posts"] or 0 for r in rows if r["entity"] == e) or 1 for e in ents}
     return {"shape": "cat", "labels": ents, "unit": "%", "decimals": 0,
             "series": [{"name": PLAT_LABELS.get(p, p), "color": colors[i % len(colors)],
@@ -770,6 +772,7 @@ def prompt(project, R, C):
         "swot_from_rules": [f"{s['quadrant']}: {s['title']} ({s.get('metric', '')})" for s in R.get("swot") or []],
         "alerts": [a.get("message") for a in R.get("alerts") or []],
         "objectives": project.get("objectives") or [],
+        "what_matters_to_the_expert": [p["label"] for p in project.get("priorities") or []],
         "context": project.get("context") or "",
         "indicators_chosen_by_the_expert": [ind_labels.get(s["id"], s["id"]) for s in ind_sel],
     }

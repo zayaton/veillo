@@ -63,20 +63,32 @@ docker compose down -v                              # stop AND erase all data
 | Kind | Sources | Formats | Key |
 |---|---|---|---|
 | Web | your websites (crawl + sitemap.xml) | HTML, JSON-LD, XML | none |
-| News | Google News, sites' RSS feeds, GDELT | RSS/Atom XML, JSON | none |
+| News | Google News, sites' RSS feeds, **the expert's own news feeds**, GDELT | RSS/Atom XML, JSON | none |
 | Documents | PDFs linked from the sites, your uploaded files | PDF, DOCX, CSV, XLSX, JSON, XML, TXT | none |
 | Social media | YouTube, Mastodon, Telegram, Hacker News, Lemmy | Atom, JSON, HTML | none (YouTube key adds search + comments) |
-| Social media | Reddit, Bluesky | JSON | free keys in `.env` (see `.env.example`) |
+| Social media | Reddit, Bluesky, X, Facebook, Instagram, TikTok, LinkedIn | JSON | **the expert's own keys** (page *Connected accounts*) |
 | Open data | Wikipedia pageviews, SEC EDGAR | JSON, XBRL | none |
 
 **Websites that a plain download can't read** (`pipeline/acquisition/rendering.py`): product data embedded in the
 page as JSON (Next.js, Nuxt…), the public `/products.json` catalogue of Shopify stores, and a headless Chromium
-(Playwright) for pages built with JavaScript (at most 5 per site). robots.txt, the delay and our honest User-Agent
-always apply; a site that answers with an anti-bot challenge is reported as "blocks automated reading" and skipped.
-While the browser renders a page it also records the JSON answers of the site's own API, and skips images, fonts and
-ad/tracking scripts.
+(Playwright) for pages built with JavaScript (at most 5 per site). While the browser renders a page it also records
+the JSON answers of the site's own API, and skips images, fonts and ad/tracking scripts.
 
-**Ideas taken from [Scrapling](https://github.com/D4Vinci/Scrapling)** (BSD-3), rewritten in our own code:
+**Protected websites** (`pipeline/acquisition/stealth.py`), e.g. iam.ma behind Cloudflare's "Just a moment..." check.
+When a site answers with an anti-bot check, [Scrapling](https://github.com/D4Vinci/Scrapling) (BSD-3, used as a
+library) retries it, from the cheapest method to the most expensive:
+
+| Method | Scrapling tool | What it does |
+|---|---|---|
+| 1. Impersonation | `Fetcher` (curl_cffi) | the request carries a real Chrome's TLS / HTTP2 fingerprint and headers |
+| 2. Stealth browser | `StealthySession` (Patchright) | a browser with its automation traces hidden, that solves the Cloudflare check (`solve_cloudflare`); one session per site, so the check is solved once and its cookie is reused for every page |
+| 3. Proxy rotation | `ProxyRotator` | optional: with `SCRAPLING_PROXIES` in `.env`, requests go out through the next proxy of the list |
+| Other crawler | `Spider` | optional: `CRAWLER=scrapling` in `.env` crawls the sites with Scrapling's Spider (async scheduler, priorities, AutoThrottle) instead of our BFS |
+
+The method that worked is shown in the run log (Progress page, technical details). robots.txt, the delay between two
+requests and the page limit apply to every method. `SCRAPLING_STEALTH=off` in `.env` turns methods 1 and 2 off.
+
+**Ideas taken from Scrapling**, rewritten in our own code:
 - `similar.py`: shop listings without structured data. From each price on the page, it climbs to the repeated "card" and
   finds its look-alikes: same depth, same tag, parent and grandparent, similar attributes (Jaccard). Then it reads the
   name, price, old price and link of every card.
@@ -85,8 +97,42 @@ ad/tracking scripts.
 - `politeness.py`: AutoThrottle. Each site's delay follows its response time and doubles on 429/503 (or honours
   `Retry-After`). `crawler.py` downloads 2 pages of a site at a time; each page is parsed only once.
 
-X (Twitter), Facebook/Instagram, TikTok and LinkedIn are not collected: their APIs are paid, reserved, or forbid it.
-Accounts found on the sites for those platforms are listed but not read.
+**Debugging a website with Scrapling's tools** (inside the worker container):
+
+```bash
+docker compose exec worker scrapling shell                     # interactive shell: fetch a page, try CSS selectors
+docker compose exec worker scrapling extract fetch "https://www.iam.ma/" /tmp/iam.md --solve-cloudflare
+docker compose exec worker cat /tmp/iam.md                     # the page as Markdown: did the check pass?
+```
+
+Scrapling also ships an MCP server (`scrapling mcp`, extra `scrapling[ai]`) that lets an AI assistant scrape pages;
+Veillo does not need it, so it is not installed.
+
+**The expert's own social media keys** (`webapp/connections.py`, `pipeline/sources/keys.py`, `storage/credentials.py`).
+On the *Connected accounts* page the expert pastes, once, the keys of the networks they have access to; every project
+then uses them. Each network card explains where to get the key and has a **Test** button (one real API call).
+Keys are encrypted with Fernet (AES + HMAC, key derived from `SECRET_KEY`) in Mongo `credentials`, and never shown
+again (only their last 4 characters). The `.env` keys still work as a fallback for the demo machine.
+
+| Network | What the expert gives | What we read |
+|---|---|---|
+| X | Bearer token (Basic plan or above) | recent posts naming the brands (`/2/tweets/search/recent`) |
+| Facebook | Graph API access token | posts of the brands' pages (Page Public Content Access) |
+| Instagram | access token + their business account ID | the brands' posts and followers (Business Discovery) |
+| TikTok | Research API client key + secret | videos naming the brands, last 30 days |
+| LinkedIn | access token (Community Management API) | company pages' posts and followers |
+| Reddit, Bluesky, YouTube | app keys / app password / API key | as before |
+
+**News feeds of the expert** (`pipeline/acquisition/news_rss.py`). On the *Where to look* page the expert adds the
+newspapers they trust: a feed address, or just the website (we find its feed in the page's `<link rel=alternate>` or
+at the usual addresses). We also suggest the publishers that wrote most about the market (one Google News search).
+At every update, only the articles that name a brand or a keyword are kept.
+
+**Priorities and topics made for the industry** (`pipeline/analysis/focus.py`). On the project form, Groq reads the
+industry and the goal and proposes "What matters most to you?" and "Topics you care about", each topic with its words
+in English and French. The expert ticks, removes or adds their own. Spark job 2 tags every article of the lake with
+these topics (one `RLIKE` per topic on the accent-free text), so a topic added later also covers older articles.
+Without Groq, the fixed lists are offered.
 
 ## Credits
 

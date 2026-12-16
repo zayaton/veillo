@@ -65,7 +65,8 @@ Spark job 1 appends them to the metrics lake `/veillo/projects/<project_id>/metr
 | rising_keywords | a keyword | count (last 30 days), prev_count, growth |
 | distinctive_keywords | entity × keyword | tf, TF-IDF score, rank |
 | aspect_matrix | entity × aspect | docs, avg_sentiment |
-| topics | entity × topic | docs, avg_sentiment |
+| topics | entity × topic (the project's own topics when it has some, see focus.py) | docs, avg_sentiment |
+| topics_base | entity × base topic (the 7 fixed ones, used by the SWOT rules) | docs, avg_sentiment |
 | prices | a product | entity, product_name, price, old_price, discount_pct |
 | price_index | an entity | products, median_price, index_vs_company |
 | price_matches | a pair of similar products | prices and gap % |

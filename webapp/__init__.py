@@ -30,11 +30,23 @@ def create_app():
     from webapp.projects import bp as projects_bp
     from webapp.dashboard import bp as dashboard_bp
     from webapp.exports import bp as exports_bp
+    from webapp.connections import bp as connections_bp
     login_manager.user_loader(load_user)
     app.register_blueprint(auth_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(exports_bp)
+    app.register_blueprint(connections_bp)
+
+    @app.url_defaults
+    def static_version(endpoint, values):
+        """/static/css/main.css?v=<last change>: a browser never keeps an old copy after an edit."""
+        if endpoint == "static" and "filename" in values:
+            import os
+            try:
+                values["v"] = int(os.stat(os.path.join(app.static_folder, values["filename"])).st_mtime)
+            except OSError:
+                pass
 
     try:
         mongo.ensure_indexes()

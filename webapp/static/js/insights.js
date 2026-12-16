@@ -6,8 +6,8 @@
   if (!window.Chart || !list.length) return;
   var DL = window.ChartDataLabels;
   var GOOD = '#128A6C', BAD = '#CF3B2B', GREY = '#9AA0AE', INK = '#191C24';
-  var PALETTE = ['#2F6FDB', '#16A085', '#8E5BD8', '#D99A1E', '#E4572E', '#1F9BB8', '#C0392B', '#5B6476'];
-  var GROUPS = { news: '#2F6FDB', page: '#16A085', product: '#D99A1E' };
+  var PALETTE = ['#2347D9', '#12A27E', '#8A5CD6', '#E0912B', '#D9475A', '#2BA9C9', '#5D6B7E', '#B08A2E'];
+  var GROUPS = { news: '#2347D9', page: '#12A27E', product: '#E0912B' };
 
   function rgba(hex, a) {
     var n = parseInt((hex || '#9AA0AE').slice(1), 16);
@@ -52,7 +52,7 @@
     grow(box, 50 + d.labels.length * 28);
     var s = d.series[0];
     return { type: 'bar',
-      data: { labels: d.labels, datasets: [{ label: s.name, data: s.values, backgroundColor: s.colors || '#2F6FDB',
+      data: { labels: d.labels, datasets: [{ label: s.name, data: s.values, backgroundColor: s.colors || '#2347D9',
         borderRadius: 2, barThickness: 16 }] },
       options: { indexAxis: 'y', layout: { padding: { right: 48 } },
         scales: { x: { grid: zeroGrid, ticks: { callback: function (v) { return fmt(v, 0, lab(d.unit)); } } }, y: { grid: { display: false } } },
@@ -116,7 +116,7 @@
     var vals = d.cells.map(function (c) { return c.v; }), m = maxAbs(vals);
     function fill(v) {
       if (v === null || v === undefined) return '#F7F8FA';
-      if (d.scale === 'volume') return rgba('#2F6FDB', 0.08 + 0.85 * v / m);
+      if (d.scale === 'volume') return rgba('#2347D9', 0.08 + 0.85 * v / m);
       return rgba(v >= 0 ? GOOD : BAD, 0.12 + 0.78 * Math.abs(v) / m);
     }
     function strong(v) { return v !== null && Math.abs(v) / m > 0.55; }

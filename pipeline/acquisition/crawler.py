@@ -19,10 +19,16 @@ Two refinements:
 When the plain HTML is not enough (rendering.py): data embedded as JSON in the page, the public
 catalogue of Shopify stores, and a headless browser for pages built with JavaScript.
 
-Sites behind Cloudflare's "Just a moment..." check (e.g. iam.ma): a plain download gets a 403, but a
-real browser passes the check by itself. If robots.txt allows us, the site is then read page by page
-with the headless browser (browser_mode), same User-Agent, same delay, nothing faked. A site that
-still refuses (CAPTCHA, browser refused too) is reported in found["blocked"], never forced.
+Protected sites (e.g. iam.ma behind Cloudflare's "Just a moment..." check): a plain download gets a
+403. The home page is then retried with Scrapling (stealth.py): first a request that impersonates
+Chrome, then a stealth browser that solves the Cloudflare check. The method that worked becomes the
+site's FETCH MODE and every other page of the site is read the same way:
+    plain        normal request (requests)                   most sites
+    impersonate  Scrapling Fetcher, Chrome TLS fingerprint   light anti-bot checks
+    stealth      Scrapling StealthySession, one per site     Cloudflare check (solved once, cookie kept)
+    browser      our Playwright browser, honest User-Agent   when SCRAPLING_STEALTH=off
+    spider       the whole site read by Scrapling's Spider   when CRAWLER=scrapling in .env
+A site where every method fails is reported in found["blocked"].
 
 Ideas taken from Scrapling (similar.py, adaptive.py, politeness.py):
   * the frontier is downloaded PAGES_IN_PARALLEL_PER_SITE pages at a time (a small batch), the delay
@@ -39,7 +45,8 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from pipeline import config
-from pipeline.acquisition import adaptive, politeness, rendering, scraper, similar, sitemap, products as products_mod
+from pipeline.acquisition import (adaptive, politeness, rendering, scraper, similar, sitemap, stealth,
+                                  products as products_mod)
 from pipeline.sources import accounts
 
 SKIP_EXT = re.compile(r"\.(jpg|jpeg|png|gif|webp|svg|ico|css|js|zip|rar|gz|mp3|mp4|avi|mov|pdf|"
@@ -56,11 +63,15 @@ class _Rendered:
         self.headers = {"Content-Type": "text/html"}
 
 
-def _fetch(url, browser_mode):
-    if not browser_mode:
-        return politeness.polite_get(url)
-    html = rendering.render(url)
-    return _Rendered(url, html) if html else None
+def _fetch(url, mode, site_session=None):
+    if mode == "impersonate":
+        return stealth.impersonate_get(url)
+    if mode == "stealth":
+        return site_session.fetch(url)
+    if mode == "browser":
+        html = rendering.render(url)
+        return _Rendered(url, html) if html else None
+    return politeness.polite_get(url)
 
 
 def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, on_page=None,
@@ -93,8 +104,18 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
     visited = set()
     pages, prods = [], []
     fetched = 0
-    browser_mode = False            # True when the site is read with the browser (Cloudflare check)
+    mode = "plain"                  # how this site's pages are downloaded (see the top of this file)
+    site_session = None             # the site's stealth browser session (mode "stealth")
     ready = deque()                 # downloaded, waiting to be read: (url, depth, response)
+    if config.CRAWLER == "scrapling" and stealth.available():
+        got = stealth.spider_crawl(seed, keywords, max_pages, max_depth,
+                                   skip=lambda u: SKIP_EXT.search(u) or SKIP_PATH.search(u) or "cart" in u.lower())
+        if got:                     # Scrapling's Spider read the site: we only extract
+            mode = "spider"
+            found["fetch_mode"] = "spider"
+            frontier.clear()
+            for u, d, h in got:
+                ready.append((u, d, _Rendered(u, h)))
     while (frontier or ready) and fetched + len(ready) <= max_pages:
         if should_stop and should_stop():
             break
@@ -113,18 +134,30 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
                 for u, d in reversed(rest):
                     visited.discard(u)
                     frontier.appendleft((u, d))
-            for (u, d), r in zip(batch, pool.map(lambda x: _fetch(x[0], browser_mode), batch)):
+            if mode == "stealth":       # a browser session belongs to one thread: one page at a time
+                got = [_fetch(u, mode, site_session) for u, _ in batch]
+            else:
+                got = pool.map(lambda x, m=mode: _fetch(x[0], m), batch)
+            for (u, d), r in zip(batch, got):
                 ready.append((u, d, r))
         url, depth, resp = ready.popleft()
         fetched += 1
         why = rendering.blocked_reason(resp)
-        if why and depth == 0 and "Cloudflare" in why and not browser_mode:
-            html = rendering.render(url)      # a real browser passes Cloudflare's check by itself
-            if html and "just a moment" not in html[:3000].lower():
-                browser_mode = True
-                found["browser_mode"] = True
-                max_pages = min(max_pages, 20)  # a browser is slower: fewer pages for this site
-                resp, why = _Rendered(url, html), None
+        if why and depth == 0 and mode == "plain":
+            page, how, site_session = stealth.unlock(url)     # Scrapling: impersonation, then stealth browser
+            if page is not None:
+                mode = how
+                found["fetch_mode"] = how
+                if how == "stealth":
+                    max_pages = min(max_pages, config.STEALTH_MAX_PAGES)   # a browser is slower
+                resp, why = page, None
+            elif "Cloudflare" in why:
+                html = rendering.render(url)      # stealth off or failed: our plain browser, last try
+                if html and "just a moment" not in html[:3000].lower():
+                    mode = "browser"
+                    found["fetch_mode"] = "browser"
+                    max_pages = min(max_pages, 20)
+                    resp, why = _Rendered(url, html), None
         if why and depth == 0:          # the home page itself refuses robots: we stop here
             found["blocked"] = why
             break
@@ -140,7 +173,7 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
         soup = scraper.soup_of(html)                   # parsed ONCE, shared by every step below
         info = scraper.scrape(html, final_url, soup=soup, memory=memory)
         api = []                                       # JSON the page loaded from the site's API
-        if (not browser_mode and len(info.get("text") or "") < 300
+        if (mode in ("plain", "impersonate") and len(info.get("text") or "") < 300
                 and found["rendered"] < rendering.RENDER_PER_SITE):
             rendered = rendering.render(final_url, captured=api)   # a JavaScript page: a real browser builds it
             if rendered:
@@ -180,9 +213,10 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
         page_links = scraper.links(html, final_url, soup=soup)
         if depth == 0:   # the home page footer links to the brand's social accounts
             found["socials"] += accounts.find_in_links([h for h, _ in page_links], owner=owner)
-            if use_sitemap and max_depth > 0:
-                try:
-                    extra, total = sitemap.urls(final_url, keywords)
+            if use_sitemap and max_depth > 0 and mode != "spider":
+                try:   # a protected site's sitemap.xml is behind the same check: impersonation for it
+                    get = stealth.impersonate_get if mode in ("impersonate", "stealth") else None
+                    extra, total = sitemap.urls(final_url, keywords, get=get)
                 except Exception:
                     extra, total = [], 0
                 found["sitemap"] = {"listed": total, "used": len(extra)}
@@ -198,7 +232,7 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
                 hay = (nxt + " " + anchor).lower()
                 found["pdf_links"].append({"url": nxt, "anchor": anchor, "owner": owner, "depth": depth,
                                            "relevant": any(k in hay for k in kw)})
-        if depth + 1 > max_depth:
+        if depth + 1 > max_depth or mode == "spider":     # the Spider already followed the links
             continue
         for href, anchor in page_links:
             nxt = politeness.normalize_url(href, base=final_url)
@@ -213,6 +247,8 @@ def crawl_site(seed_url, keywords, owner=None, max_pages=None, max_depth=None, o
             else:
                 frontier.append((nxt, depth + 1))
     pool.shutdown(wait=False, cancel_futures=True)
+    if site_session is not None:
+        site_session.close()
     if not found.get("blocked"):
         adaptive.save(site, memory)
     if shopify and not found.get("blocked"):    # the store's public catalogue: every product and price

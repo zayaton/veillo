@@ -11,7 +11,8 @@ For each URL we download the page ONCE and look at:
 """
 from urllib.parse import urlparse
 
-from pipeline.acquisition import politeness, rendering, scraper, products
+from pipeline import config
+from pipeline.acquisition import politeness, rendering, scraper, products, stealth
 from pipeline.sources import accounts
 
 
@@ -30,6 +31,15 @@ def check(url):
         res["badges"].append({"k": "bad", "label": "Can't be reached"})
         return res
     why = rendering.blocked_reason(r)
+    protected = False
+    if why and config.SCRAPLING_STEALTH and stealth.available():
+        page = stealth.impersonate_get(norm)          # fast Scrapling retry (Chrome impersonation)
+        if stealth.passed(page):
+            r, why, protected = page, None, True
+        else:                                         # the crawler will still try the stealth browser
+            res.update(ok=True, kind="protected", blocked=None)
+            res["badges"].append({"k": "warn", "label": "Protected: stealth browser will try"})
+            return res
     if why:
         res["badges"].append({"k": "bad", "label": "Blocks automated reading"})
         res["blocked"] = why
@@ -40,6 +50,8 @@ def check(url):
     res["ok"] = True
     res["url"] = politeness.normalize_url(r.url) or norm
     res["badges"].append({"k": "good", "label": "Readable"})
+    if protected:
+        res["badges"].append({"k": "info", "label": "Protected: read with Scrapling"})
     if not politeness.is_html(r):
         res["badges"].append({"k": "warn", "label": "Not a web page"})
         return res

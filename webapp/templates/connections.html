@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Connected accounts{% endblock %}
+{% block crumbs %}<span>/</span><b>Connected accounts</b>{% endblock %}
+{% block shell_class %}no-side{% endblock %}
+{% block main %}
+<div class="cx">
+  <div class="page-head">
+    <div class="t">
+      <span class="kicker">Your social media</span>
+      <h1>Connect your <em>accounts</em></h1>
+      <p class="lead">Each network gives access to its posts through a key that belongs to you. Paste it once: every project
+        you create can then listen to that network. Your keys are encrypted, and we never show them again.</p>
+    </div>
+    {% if back %}<div class="actions"><a class="btn ghost" href="{{ back }}">← Back to your sources</a></div>{% endif %}
+  </div>
+
+  <div class="cx-grid">
+    {% for pid, spec in platforms.items() %}
+    {% set s = saved.get(pid) %}
+    {% set state = 'ok' if s and s.test and s.test.ok else 'err' if s else 'env' if env[pid] else 'none' %}
+    <section class="cx-card {{ state }}" id="pf-{{ pid }}" style="--pf: {{ spec.color }}" data-pf="{{ pid }}">
+      <header>
+        <span class="cx-logo">{{ spec.label[:1] }}</span>
+        <div class="cx-name"><h2>{{ spec.label }}</h2><span class="cx-cost">{{ spec.cost }}</span></div>
+        <span class="cx-state">
+          {% if state == 'ok' %}<i class="dot ready"></i>Connected · {{ s.hint }}
+          {% elif state == 'err' %}<i class="dot missing"></i>Key saved, not working
+          {% elif state == 'env' %}<i class="dot partial"></i>Demo key in use
+          {% else %}<i class="dot off"></i>Not connected{% endif %}
+        </span>
+      </header>
+      <p class="cx-brings">{{ spec.brings }}</p>
+      {% if s and s.test and not s.test.ok %}<p class="cx-msg bad">{{ s.test.message }}</p>{% endif %}
+
+      <details class="cx-how" {{ 'open' if state == 'err' }}>
+        <summary>How to get {{ 'it' if spec.fields|length == 1 else 'them' }}</summary>
+        <ol>{% for step in spec.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+        <a href="{{ spec.link }}" target="_blank" rel="noopener">Open {{ spec.label }}'s developer page ↗</a>
+      </details>
+
+      <form class="cx-form" autocomplete="off" data-url="{{ url_for('connections.save', platform=pid) }}">
+        {% for f, label, secret in spec.fields %}
+        <label><span>{{ label }}</span>
+          <input type="{{ 'password' if secret else 'text' }}" name="{{ f }}" spellcheck="false"
+                 placeholder="{{ 'saved · paste a new one to replace it' if s else '' }}"></label>
+        {% endfor %}
+        <div class="cx-actions">
+          <button class="btn primary">{{ 'Replace & test' if s else 'Save & test' }}</button>
+          {% if s or env[pid] %}<button type="button" class="btn ghost" data-test="{{ url_for('connections.retest', platform=pid) }}">Test again</button>{% endif %}
+          <span class="cx-out" aria-live="polite"></span>
+        </div>
+      </form>
+      {% if s %}
+      <form method="post" action="{{ url_for('connections.remove', platform=pid) }}" class="cx-del" data-confirm="Delete your {{ spec.label }} key?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="linkish">Disconnect</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  <p class="cx-foot">Telegram, Mastodon, Hacker News, Lemmy, YouTube channels and the news need no key: they are always available.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF },
+      body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); });
+  }
+  function show(card, d) {
+    var out = card.querySelector('.cx-out');
+    out.className = 'cx-out ' + (d.ok ? 'good' : 'bad');
+    out.textContent = (d.ok ? '✓ ' : '✕ ') + d.message;
+    card.classList.remove('ok', 'err', 'none', 'env');
+    card.classList.add(d.ok ? 'ok' : 'err');
+    var st = card.querySelector('.cx-state');
+    st.innerHTML = d.ok ? '<i class="dot ready"></i>Connected' + (d.hint ? ' · ' + d.hint : '') : '<i class="dot missing"></i>Not working';
+    if (window.gsap) gsap.fromTo(card, { y: d.ok ? -4 : 0, x: d.ok ? 0 : -6 }, { y: 0, x: 0, duration: 0.5, ease: d.ok ? 'back.out(3)' : 'elastic.out(1, 0.3)' });
+  }
+  document.querySelectorAll('.cx-form').forEach(function (form) {
+    var card = form.closest('.cx-card');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = {};
+      form.querySelectorAll('input').forEach(function (i) { body[i.name] = i.value; });
+      var btn = form.querySelector('.btn.primary');
+      btn.disabled = true;
+      form.querySelector('.cx-out').textContent = 'Testing with ' + card.querySelector('h2').textContent + '…';
+      post(form.dataset.url, body).then(function (d) {
+        show(card, d);
+        if (d.ok) form.querySelectorAll('input').forEach(function (i) { i.value = ''; i.placeholder = 'saved · paste a new one to replace it'; });
+      }).catch(function () { show(card, { ok: false, message: 'Could not save, try again' }); })
+        .then(function () { btn.disabled = false; });
+    });
+    var t = form.querySelector('[data-test]');
+    if (t) t.addEventListener('click', function () {
+      form.querySelector('.cx-out').textContent = 'Testing…';
+      post(t.dataset.test).then(function (d) { show(card, d); });
+    });
+  });
+  if (location.hash) {
+    var c = document.querySelector(location.hash);
+    if (c) { c.classList.add('focus'); var d = c.querySelector('details'); if (d) d.open = true; }
+  }
+})();
+</script>
+{% endblock %}

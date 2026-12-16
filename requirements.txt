@@ -11,10 +11,11 @@ hdfs==2.7.3
 # --- Acquisition (crawling / scraping) ---
 requests==2.32.3
 beautifulsoup4==4.12.3
-lxml==5.3.0
+lxml==6.2.1          # Scrapling needs lxml 6.2+
 feedparser==6.0.11
 pdfplumber==0.11.4   # PDF text + tables
-playwright==1.49.1   # headless Chromium for pages built with JavaScript
+playwright==1.66.0   # headless Chromium for pages built with JavaScript
+scrapling[fetchers,shell]==0.5.3   # protected sites: Chrome impersonation, stealth browser, Cloudflare check, Spider
 python-docx==1.1.2  # Word files uploaded by the expert
 python-dateutil==2.9.0.post0
 
@@ -35,3 +36,4 @@ pydyf==0.10.0          # weasyprint 62 is not compatible with pydyf 0.11+
 matplotlib==3.9.2
 
 # PySpark itself comes from the Spark base image (/opt/spark/python), version 3.5.3.
+cryptography>=42      # Fernet: the expert's social media keys are stored encrypted

@@ -139,7 +139,7 @@ def build(project, R):
                 break
 
     # ---------------- legal / risk topics with negative tone for the company
-    for t in R.get("topics", []):
+    for t in R.get("topics_base") or R.get("topics", []):
         if t["entity"] == company and t["topic"] == "legal" and t["docs"] >= 2 and t["avg_sentiment"] < 0:
             out.append(_item("T", "Legal or reputational risk",
                              f"{t['docs']} articles link {company} to legal trouble or risks, in a "

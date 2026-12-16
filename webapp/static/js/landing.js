@@ -14,12 +14,12 @@
   // ---------------------------------------------------------------- hero: findings arrive one by one (AnimatedList)
   var LINES = [
     ['#CC3A2A', '%', '<b>Saucony</b> cut the price of 12 running shoes, up to −30%.', 'Prices · saucony.com'],
-    ['#2F6FDB', 'N', '<b>On Running</b> was in 48 US articles this week, twice as many as usual.', 'Press · Google News'],
+    ['#2347D9', 'N', '<b>On Running</b> was in 48 US articles this week, twice as many as usual.', 'Press · Google News'],
     ['#11855F', '+', 'Customers praise <b>your</b> comfort, but complain about delivery times.', 'Opinions · reviews and social media'],
-    ['#E4572E', '!', '<b>Allbirds</b> launched a new trail shoe at $135.', 'Launches · allbirds.com'],
+    ['#2347D9', '!', '<b>Allbirds</b> launched a new trail shoe at $135.', 'Launches · allbirds.com'],
     ['#8E5BD8', '↗', 'Interest in <b>Saucony</b> grew 15% this month.', 'Public interest · Wikipedia'],
-    ['#121318', '€', '<b>On Running</b> revenue: 3.0 B, +30% in a year.', 'Official figures · annual report'],
-    ['#2F6FDB', 'N', 'You lead the conversation with <b>31%</b> of all mentions.', 'Press and social media']
+    ['#0D1630', '€', '<b>On Running</b> revenue: 3.0 B, +30% in a year.', 'Official figures · annual report'],
+    ['#2347D9', 'N', 'You lead the conversation with <b>31%</b> of all mentions.', 'Press and social media']
   ];
   var feed = document.getElementById('feed'), k = 0;
   function addLine() {

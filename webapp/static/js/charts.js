@@ -9,7 +9,7 @@
     Chart.defaults.color = '#4A4C55';
     Chart.defaults.borderColor = '#EFECE5';
     Chart.defaults.plugins.legend.display = false;
-    Chart.defaults.plugins.tooltip.backgroundColor = '#121318';
+    Chart.defaults.plugins.tooltip.backgroundColor = '#0D1630';
     Chart.defaults.plugins.tooltip.padding = 10;
     Chart.defaults.plugins.tooltip.cornerRadius = 2;
     Chart.defaults.plugins.tooltip.titleFont = { weight: '600', size: 12 };
@@ -91,8 +91,8 @@
       sum = d ? d.data : [];
     }
     if (sum.length < 2 || !window.Chart) { c.style.display = 'none'; return; }
-    new Chart(c, { type: 'line', data: { labels: data.labels, datasets: [{ data: sum, borderColor: c.dataset.color || '#2F6FDB',
-      backgroundColor: alpha(c.dataset.color || '#2F6FDB', 0.12), fill: true, borderWidth: 1.5, pointRadius: 0, tension: 0.3 }] },
+    new Chart(c, { type: 'line', data: { labels: data.labels, datasets: [{ data: sum, borderColor: c.dataset.color || '#2347D9',
+      backgroundColor: alpha(c.dataset.color || '#2347D9', 0.12), fill: true, borderWidth: 1.5, pointRadius: 0, tension: 0.3 }] },
       options: { animation: false, plugins: { tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false } } } });
   });
 

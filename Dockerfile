@@ -23,6 +23,9 @@ RUN pip3 install --no-cache-dir -r requirements.txt \
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 RUN python3 -m playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
 
+# Scrapling's browsers (stealth browser for protected sites such as Cloudflare) and their libraries
+RUN scrapling install && rm -rf /var/lib/apt/lists/*
+
 # NLTK resources (English tokenizer, stop words, POS tagger, WordNet lemmatizer)
 ENV NLTK_DATA=/usr/share/nltk_data
 RUN python3 -m nltk.downloader -d /usr/share/nltk_data \
