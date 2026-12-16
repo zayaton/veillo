@@ -151,6 +151,12 @@ SQL = {
 
     "topics": """
         SELECT entity, t AS topic, COUNT(*) AS docs, AVG(sentiment_score) AS avg_sentiment
+        FROM mentions LATERAL VIEW explode(ptopics) x AS t
+        WHERE source_type <> 'product' GROUP BY entity, t""",
+
+    # the 7 base topics (tagged by Spark job 1), still used by the SWOT rules
+    "topics_base": """
+        SELECT entity, t AS topic, COUNT(*) AS docs, AVG(sentiment_score) AS avg_sentiment
         FROM mentions LATERAL VIEW explode(topics) x AS t
         WHERE source_type <> 'product' GROUP BY entity, t""",
 
@@ -333,6 +339,25 @@ def read_lake(spark, pid):
     return lake.withColumn("platform", F.coalesce("platform", F.lit("website")))
 
 
+ACCENTS = ("àáâäãåçèéêëìíîïñòóôöõùúûüýÿœæ", "aaaaaaceeeeiiiinooooouuuuyyoa")
+
+
+def with_project_topics(docs, project):
+    """Column ptopics = the topics of the PROJECT (made for its industry by Groq, chosen by the
+    expert: pipeline/analysis/focus.py). Computed here, on the whole lake, at every analysis, so
+    a topic the expert adds later also applies to the articles collected before.
+    Each topic = one regex of its words, tested with RLIKE on the lowercased, accent-free text.
+    Projects without their own topics keep the base topics tagged by Spark job 1."""
+    from pipeline.analysis import focus
+    defs = focus.chosen_topics(project)
+    if not defs:
+        return docs.withColumn("ptopics", F.col("topics"))
+    text = F.translate(F.lower(F.concat_ws(" ", F.col("title"), F.col("text"))), *ACCENTS)
+    tags = [F.when(text.rlike(rx), F.lit(d["label"])) for d in defs
+            for rx in [focus.regex_of(d["words"])] if rx]
+    return docs.withColumn("ptopics", F.filter(F.array(*tags), lambda x: x.isNotNull()))
+
+
 def run(spark, project, run_id, processing_stats, progress=lambda pct, msg, **kw: None):
     pid = str(project["_id"])
     company = (project.get("company") or {}).get("name") or ""
@@ -345,6 +370,7 @@ def run(spark, project, run_id, processing_stats, progress=lambda pct, msg, **kw
     docs = (lake.filter(~F.col("dated") | F.col("source_type").isin("pdf", "upload")
                         | (F.col("published_at") >= F.date_sub(F.current_date(), days)))
                 .withColumn("_rn", F.row_number().over(latest)).filter("_rn = 1").drop("_rn"))
+    docs = with_project_topics(docs, project)
     docs.createOrReplaceTempView("docs")
     if hdfs.has_parquet(hdfs.prices_dir(pid)):
         prices_h = spark.read.parquet(hdfs.hdfs_uri(hdfs.prices_dir(pid)))

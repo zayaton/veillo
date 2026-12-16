@@ -17,9 +17,9 @@ cheapest to the most expensive, all using only what the site publishes to every 
      XHR / fetch calls the JavaScript makes, as Scrapling's record_requests): prices and stock often come
      from there. Images, fonts, videos and ad / tracking scripts are not downloaded (faster).
 
-We never hide who we are or get around a refusal: robots.txt, the delay between two requests and
-our User-Agent stay the same. A site that answers with an anti-bot challenge is reported as
-"blocks automated reading" and skipped (blocked_reason).
+robots.txt and the delay between two requests always apply. A site that answers with an anti-bot
+challenge is detected here (blocked_reason) and retried with Scrapling's methods (stealth.py);
+it is reported as blocked only if those fail too.
 """
 import json
 import os

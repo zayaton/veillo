@@ -9,10 +9,15 @@ The expert's websites are crawled by pipeline/acquisition (HTML). Everything els
     news        gdelt               JSON     world news with the publisher's COUNTRY       no
     documents   pdf                 PDF      reports, brochures, price lists on the sites  no
     documents   uploads             mixed    files the expert uploads (PDF, DOCX, CSV...)  no
-    social      youtube             XML/JSON channel videos (RSS) + search & comments (API) API key optional
-    social      reddit              JSON     posts mentioning the entities                 free app keys
+    social      youtube             XML/JSON channel videos (RSS) + search & comments (API) expert's key optional
+    social      reddit              JSON     posts mentioning the entities                 expert's free app keys
     social      mastodon            JSON     posts with the entities' hashtags             no
-    social      bluesky             JSON     posts mentioning the entities                 free app password
+    social      bluesky             JSON     posts mentioning the entities                 expert's app password
+    social      x                   JSON     recent posts mentioning the entities          expert's paid token
+    social      facebook            JSON     posts of the brands' pages (Graph API)        expert's token
+    social      instagram           JSON     brands' posts + followers (Business Discovery) expert's token
+    social      tiktok              JSON     videos mentioning the entities (Research API)  expert's research keys
+    social      linkedin            JSON     company pages' posts + followers              expert's token
     social      telegram            HTML     posts of public channels                      no
     social      hackernews          JSON     tech discussions (stories + comments)         no
     social      lemmy               JSON     forum posts (Reddit-like fediverse)           no
@@ -22,10 +27,11 @@ The expert's websites are crawled by pipeline/acquisition (HTML). Everything els
 Every connector has the same shape:   collect(project, ctx) -> {"docs": [...], "metrics": [...]}
     docs     texts (one raw record each, same fields for every source: storage/schemas.RAW_FIELDS)
     metrics  numbers over time (storage/schemas.METRIC_FIELDS), e.g. 2 400 Wikipedia views on 3 Dec
-The orchestrator (pipeline/run.py) calls the connectors the expert switched on; one failing
+The keys are the EXPERT's own (page "Connected accounts", stored encrypted: storage/credentials.py);
+pipeline/sources/keys.py describes each network. The orchestrator (pipeline/run.py) passes them in
+ctx["keys"] and calls the connectors the expert switched on; one failing
 connector never stops the run. Spark job 1 then turns every format into the SAME clean table.
 """
-import os
 import re
 from dataclasses import dataclass, field
 
@@ -37,15 +43,19 @@ class Source:
     category: str               # news | documents | social | data
     fmt: str                    # the raw format, shown as a badge
     about: str                  # one line for the expert
-    keys: list = field(default_factory=list)       # env variables needed (empty = works out of the box)
-    optional_keys: bool = False                     # True = works without the keys, better with them
+    platform: str = None        # needs the expert's key for this network (pipeline/sources/keys.py)
+    optional_keys: bool = False                     # True = works without the key, better with it
     default: str = "on"                             # on | off | tech (on for tech/digital markets only)
 
-    def configured(self):
-        return all(os.environ.get(k) for k in self.keys)
+    def configured(self, creds=None):
+        """creds = the expert's saved keys {platform: fields} (the .env keys count too)."""
+        if not self.platform:
+            return True
+        from pipeline.sources import keys
+        return keys.connected(creds or {}, self.platform)
 
-    def available(self):
-        return self.optional_keys or self.configured()
+    def available(self, creds=None):
+        return self.optional_keys or self.configured(creds)
 
 
 CATALOGUE = [
@@ -60,16 +70,24 @@ CATALOGUE = [
     Source("uploads", "Your own files", "documents", "PDF · DOCX · CSV · XLSX · JSON · XML",
            "Files you upload: customer reviews, market studies, sales figures."),
     Source("youtube", "YouTube", "social", "RSS · API",
-           "New videos on the brands' channels, and with an access key, what viewers say in the comments.",
-           keys=["YOUTUBE_API_KEY"], optional_keys=True),
+           "New videos on the brands' channels, and with your key, every video about them and their comments.",
+           platform="youtube", optional_keys=True),
     Source("reddit", "Reddit", "social", "API · JSON",
-           "Posts that mention your company and competitors.",
-           keys=["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]),
+           "Posts that mention your company and competitors.", platform="reddit"),
     Source("mastodon", "Mastodon", "social", "API · JSON",
            "Public posts that use the brands' hashtags."),
     Source("bluesky", "Bluesky", "social", "API · JSON",
-           "Posts that mention your company and competitors.",
-           keys=["BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"]),
+           "Posts that mention your company and competitors.", platform="bluesky"),
+    Source("x", "X (Twitter)", "social", "API · JSON",
+           "Recent posts that mention the brands, with likes and reposts.", platform="x"),
+    Source("facebook", "Facebook", "social", "Graph API · JSON",
+           "Posts of the brands' Facebook pages, with reactions and comments.", platform="facebook"),
+    Source("instagram", "Instagram", "social", "Graph API · JSON",
+           "The brands' posts, likes and followers.", platform="instagram"),
+    Source("tiktok", "TikTok", "social", "API · JSON",
+           "Videos that mention the brands, with views and likes.", platform="tiktok"),
+    Source("linkedin", "LinkedIn", "social", "API · JSON",
+           "Posts of the brands' company pages and their followers.", platform="linkedin"),
     Source("telegram", "Telegram", "social", "HTML",
            "Posts of public channels: yours, your competitors', industry news."),
     Source("hackernews", "Hacker News", "social", "API · JSON",
@@ -84,14 +102,6 @@ CATALOGUE = [
 BY_ID = {s.id: s for s in CATALOGUE}
 CATEGORIES = {"news": "The press", "documents": "Documents", "social": "Social media", "data": "Public data"}
 
-# Not offered, and why: shown on the Sources page so the expert knows we did not forget them.
-UNAVAILABLE = [
-    ("X (Twitter)", "X charges for access to posts."),
-    ("Facebook & Instagram", "Meta only opens the pages you manage yourself."),
-    ("TikTok", "TikTok only opens its data to universities."),
-    ("LinkedIn", "LinkedIn doesn't allow its posts to be read by other tools."),
-]
-
 TECH_WORDS = ("tech", "software", "saas", "cloud", "ai", "app", "digital", "telecom", "cyber",
               "data", "internet", "web", "mobile", "gaming", "fintech", "electronics", "semiconductor")
 
@@ -101,25 +111,26 @@ def is_tech(project):
     return bool(set(re.findall(r"[a-z0-9]+", text.lower())) & set(TECH_WORDS))
 
 
-def default_selection(project):
+def default_selection(project, creds=None):
     """What is switched on for a new project (the expert can change it on the Sources page)."""
     tech = is_tech(project)
-    return {s.id: s.available() and (s.default == "on" or (s.default == "tech" and tech)) for s in CATALOGUE}
+    return {s.id: s.available(creds) and (s.default == "on" or (s.default == "tech" and tech)) for s in CATALOGUE}
 
 
-def selection(project):
-    """The connectors the expert switched on (older projects: the defaults)."""
+def selection(project, creds=None):
+    """The connectors the expert switched on (older projects: the defaults).
+    creds = the project owner's saved keys: a network without a key stays off."""
     chosen = project.get("sources")
-    base = default_selection(project)
+    base = default_selection(project, creds)
     if isinstance(chosen, dict):
         base.update({k: bool(v) for k, v in chosen.items() if k in BY_ID})
-    return {k: v and BY_ID[k].available() for k, v in base.items()}
+    return {k: v and BY_ID[k].available(creds) for k, v in base.items()}
 
 
-def status(s):
+def status(s, creds=None):
     """Badge for the Sources page."""
-    if s.configured() or not s.keys:
-        return "ready", "Ready"
+    if s.configured(creds):
+        return "ready", "Ready" if not s.platform else "Connected"
     if s.optional_keys:
-        return "partial", "Ready · more with a free access key"
-    return "missing", "Needs a free access key (see the setup guide)"
+        return "partial", "Ready · more with your key"
+    return "missing", "Connect your account to use it"

@@ -163,7 +163,8 @@ def suggest(project):
     from pipeline.analysis import chart_planner
     from storage.schemas import OBJECTIVES
     info = {"domain": project.get("domain"), "goal": project.get("goal"),
-            "objectives": [OBJECTIVES.get(o, o) for o in project.get("objectives") or []],
+            "objectives": [p["label"] for p in project.get("priorities") or []]
+                          or [OBJECTIVES.get(o, o) for o in project.get("objectives") or []],
             "context": project.get("context"), "company": (project.get("company") or {}).get("name"),
             "competitors": [c["name"] for c in project.get("competitors", [])],
             "keywords": project.get("keywords")}

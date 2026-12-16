@@ -20,8 +20,8 @@ MAX_CHILD_SITEMAPS = 3
 USEFUL = ("news", "post", "blog", "press", "product", "article", "actualit", "presse", "produit")
 
 
-def _fetch(url):
-    r = politeness.polite_get(url, timeout=15)
+def _fetch(url, get=None):
+    r = get(url) if get else politeness.polite_get(url, timeout=15)
     if r is None or r.status_code != 200:
         return None
     data = r.content
@@ -46,8 +46,9 @@ def _locs(root, tag):
     return out
 
 
-def urls(seed, keywords, limit=15):
-    """Up to `limit` page URLs from the site's sitemap: keyword matches first, then the most recent."""
+def urls(seed, keywords, limit=15, get=None):
+    """Up to `limit` page URLs from the site's sitemap: keyword matches first, then the most recent.
+    get: another download function for protected sites (stealth.impersonate_get)."""
     try:
         maps = list(politeness.robots_for(seed).site_maps() or [])
     except Exception:
@@ -57,7 +58,7 @@ def urls(seed, keywords, limit=15):
         maps = [p.split("/", 3)[0] + "//" + p.split("/", 3)[2] + "/sitemap.xml"] if p else []
     pages = []
     for m in maps[:2]:
-        root = _fetch(m)
+        root = _fetch(m, get)
         if root is None:
             continue
         if root.tag.endswith("sitemapindex"):
@@ -65,7 +66,7 @@ def urls(seed, keywords, limit=15):
             children = sorted(_locs(root, "sitemap"), key=lambda x: x[1], reverse=True)
             children.sort(key=lambda x: not any(w in x[0].lower() for w in USEFUL))   # stable sort
             for child, _ in children[:MAX_CHILD_SITEMAPS]:
-                sub = _fetch(child)
+                sub = _fetch(child, get)
                 if sub is not None:
                     pages += _locs(sub, "url")
         else:

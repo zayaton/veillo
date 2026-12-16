@@ -14,10 +14,10 @@
     <div class="k-s">{{ k.news|num }} news articles · {{ k.products|num }} products</div></div>
   <div class="kpi"><div class="k-l">Times a brand was cited {{ tip('Each article, post or page that names one of the brands you follow.') }}</div>
     <div class="k-v">{{ k.mentions|num }}</div>
-    <div class="spark-box"><canvas class="spark" data-field="mentions" data-color="#2F6FDB"></canvas></div></div>
+    <div class="spark-box"><canvas class="spark" data-field="mentions" data-color="#2347D9"></canvas></div></div>
   <div class="kpi"><div class="k-l">Your share of the conversation {{ tip('Out of everything said about the brands you follow, the part that is about you.') }}</div>
     <div class="k-v" style="color:var(--accent)">{{ me.share|pct if me else '–' }}</div>
-    <div class="spark-box"><canvas class="spark" data-field="mentions" data-entity="{{ company }}" data-color="#E4572E"></canvas></div></div>
+    <div class="spark-box"><canvas class="spark" data-field="mentions" data-entity="{{ company }}" data-color="#2347D9"></canvas></div></div>
   <div class="kpi"><div class="k-l">What people think of you {{ tip('Positive minus negative articles and posts, from −100 (all negative) to +100 (all positive).') }}</div>
     <div class="k-v">{{ senti(me.net_sentiment if me else none) }}</div>
     <div class="k-s">{% if me %}{{ me.positive }} positive · {{ me.neutral }} neutral · {{ me.negative }} negative{% endif %}</div></div>

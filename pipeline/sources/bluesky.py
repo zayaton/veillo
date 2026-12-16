@@ -1,31 +1,33 @@
 """Bluesky (AT Protocol, JSON). Searching posts needs a session: create a free account and an
-"app password" (Settings > Privacy and security > App passwords), then put BLUESKY_HANDLE and
-BLUESKY_APP_PASSWORD in .env.
+"app password" (Settings > Privacy and security > App passwords); the expert pastes both on the
+"Connected accounts" page (BLUESKY_HANDLE + BLUESKY_APP_PASSWORD in .env as a fallback).
 
     POST https://bsky.social/xrpc/com.atproto.server.createSession   {identifier, password} -> accessJwt
     GET  https://bsky.social/xrpc/app.bsky.feed.searchPosts?q=Saucony&sort=latest&since=...&limit=100
 A post's web address is https://bsky.app/profile/<handle>/post/<last part of its at:// uri>.
 """
-import os
-
 import requests
 
 from pipeline import config
+from pipeline.sources import keys
 from pipeline.sources.common import doc, entities, get_json, iso_date, lang_code, since
 
 PDS = "https://bsky.social/xrpc"
 
 
-def _session():
+def _session(k):
     r = requests.post(f"{PDS}/com.atproto.server.createSession",
-                      json={"identifier": os.environ["BLUESKY_HANDLE"], "password": os.environ["BLUESKY_APP_PASSWORD"]},
+                      json={"identifier": k["handle"], "password": k["app_password"]},
                       timeout=config.REQUEST_TIMEOUT)
     r.raise_for_status()
     return r.json()["accessJwt"]
 
 
 def collect(project, ctx):
-    headers = {"Authorization": "Bearer " + _session()}
+    k = keys.key(ctx, "bluesky")
+    if not k:
+        raise RuntimeError("no Bluesky key: connect Bluesky on the Connected accounts page")
+    headers = {"Authorization": "Bearer " + _session(k)}
     start = since(ctx.get("days", 183)).strftime("%Y-%m-%dT%H:%M:%SZ")
     langs = project.get("languages") or ["en", "fr"]
     out, seen = [], set()

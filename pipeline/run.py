@@ -29,6 +29,11 @@ from pipeline.acquisition import crawler, news_rss, politeness
 from storage import hdfs, mongo
 from storage.schemas import METRIC_FIELDS, RAW_FIELDS, TIME_RANGES
 
+FETCH_LABEL = {"impersonate": "protected site: read with Scrapling (Chrome impersonation)",
+               "stealth": "protected site: read with Scrapling's stealth browser (Cloudflare check solved)",
+               "browser": "protected site: read with our headless browser",
+               "spider": "crawled by Scrapling's Spider"}
+
 
 def new_run_id():
     return dt.datetime.utcnow().strftime("%Y%m%d-%H%M%S")
@@ -76,10 +81,12 @@ def _metric(base, project_id, run_id):
 
 def connectors():
     """id -> collect function, in the order they run (the slow, rate-limited ones last)."""
-    from pipeline.sources import (bluesky, files, forums, gdelt, mastodon, reddit, sec_edgar, telegram,
-                                  wikipedia_views, youtube)
+    from pipeline.sources import (bluesky, files, forums, gdelt, linkedin, mastodon, meta, reddit, sec_edgar,
+                                  telegram, tiktok, wikipedia_views, x, youtube)
     return {"pdf": files.pdfs, "uploads": files.uploads, "youtube": youtube.collect, "telegram": telegram.collect,
             "mastodon": mastodon.collect, "bluesky": bluesky.collect, "reddit": reddit.collect,
+            "x": x.collect, "facebook": meta.facebook, "instagram": meta.instagram, "tiktok": tiktok.collect,
+            "linkedin": linkedin.collect,
             "hackernews": forums.hackernews, "lemmy": forums.lemmy, "wikipedia_views": wikipedia_views.collect,
             "sec_edgar": sec_edgar.collect, "gdelt": gdelt.collect}
 
@@ -89,7 +96,13 @@ def acquire(project, run_id, progress, news_days=None):
     """Runs every source the expert switched on. Returns ({file: [raw texts]}, {file: [raw metrics]})."""
     from pipeline import sources
     pid = str(project["_id"])
-    sel = sources.selection(project)
+    from storage import credentials
+    try:   # the expert's own keys for the social networks (decrypted only here, in memory)
+        creds = credentials.load(project.get("owner_id"))
+    except Exception as e:
+        creds = {}
+        progress(1, "Your connected accounts could not be read this time", tech=str(e)[:120])
+    sel = sources.selection(project, creds)
     seeds = [u for u in project.get("urls", []) if u.get("selected", True)]
     keywords = list(project.get("keywords", []))
     keywords += [project.get("company", {}).get("name", "")]
@@ -106,8 +119,10 @@ def acquire(project, run_id, progress, news_days=None):
         return seed, p, pr, found
 
     # ---- websites (HTML + sitemap.xml), always
+    crawler_name = "Scrapling Spider" if config.CRAWLER == "scrapling" else "BFS + sitemap.xml"
     progress(3, f"Visiting {len(seeds)} website{'s' if len(seeds) != 1 else ''}",
-             tech=f"BFS + sitemap.xml, depth ≤ {config.MAX_DEPTH}, ≤ {config.MAX_PAGES_PER_SITE} pages/site, robots.txt respected")
+             tech=f"{crawler_name}, depth ≤ {config.MAX_DEPTH}, ≤ {config.MAX_PAGES_PER_SITE} pages/site, robots.txt respected"
+                  + (" · Scrapling stealth mode for protected sites" if config.SCRAPLING_STEALTH else ""))
     done = 0
     with ThreadPoolExecutor(max_workers=config.MAX_SITES_IN_PARALLEL) as ex:
         futures = [ex.submit(job, s) for s in seeds]
@@ -124,7 +139,9 @@ def acquire(project, run_id, progress, news_days=None):
                 sitemap_pages += sm.get("used", 0)
                 msg = (f"{politeness.domain_of(seed['url'])}: {len(p)} page{'s' if len(p) != 1 else ''} read, {len(pr)} product{'s' if len(pr) != 1 else ''}"
                        + (f" · {len(found['pdf_links'])} PDF documents found" if found.get("pdf_links") else ""))
-                tech = ((f"sitemap.xml lists {sm['listed']} pages · " if sm.get("listed") else "")
+                how = FETCH_LABEL.get(found.get("fetch_mode"))
+                tech = ((f"{how} · " if how else "")
+                        + (f"sitemap.xml lists {sm['listed']} pages · " if sm.get("listed") else "")
                         + (f"{found['rendered']} pages rendered with Playwright · " if found.get("rendered") else "")
                         + (f"{found['catalogue']} products from /products.json · " if found.get("catalogue") else "")
                         + (f"{found['embedded']} products from embedded JSON" + (" / recorded API answers" if found.get("api") else "") + " · " if found.get("embedded") else "")
@@ -154,6 +171,12 @@ def acquire(project, run_id, progress, news_days=None):
             items += news_rss.site_feeds([f], owner=owner)
         docs["site_rss"] = [_record(n, pid, run_id) for n in items if n.get("url")]
         progress(28, f"Websites' own news: {len(items)} articles", tech="site RSS/Atom feeds")
+    if project.get("feeds"):
+        items, fstats = news_rss.expert_feeds(project, days)
+        docs["expert_rss"] = [_record(n, pid, run_id) for n in items if n.get("url")]
+        for name, seen, kept in fstats:
+            progress(29, f"{name}: {kept} articles about your market" + (f" (out of {seen})" if seen else " (feed not answering)"),
+                     tech="expert's RSS feed, filtered on brand names + keywords")
     if sel.get("google_news"):
         gnews = news_rss.google_news(project, days)
         docs["google_news"] = [_record(n, pid, run_id) for n in gnews if n.get("url")]
@@ -164,7 +187,7 @@ def acquire(project, run_id, progress, news_days=None):
     todo = [(cid, fn) for cid, fn in connectors().items() if sel.get(cid)]
     for i, (cid, fn) in enumerate(todo):
         pct = 32 + int(12 * i / max(1, len(todo)))
-        ctx = {"days": days, "run_id": run_id, "pdf_links": pdf_links,
+        ctx = {"days": days, "run_id": run_id, "pdf_links": pdf_links, "keys": creds,
                "log": lambda m, pct=pct: progress(pct, m),
                "save_file": lambda name, data: hdfs.save_file(f"{hdfs.raw_dir(pid, run_id)}/files/{name}", data)}
         try:

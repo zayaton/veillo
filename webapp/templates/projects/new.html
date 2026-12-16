@@ -40,12 +40,16 @@
           <label class="np-f full"><span>Your goal, in one sentence</span>
             <textarea id="goal" name="goal" rows="2" placeholder="Compare our running range with the main brands: prices, image, and what the press says">{{ p.goal }}</textarea></label>
         </div>
-        <p class="np-lbl">What matters most to you? <em>pick as many as you like</em></p>
-        <div class="np-tiles">
-          {% for k, label in objectives.items() %}
-          <label class="np-tile"><input type="checkbox" name="objectives" value="{{ k }}" {{ 'checked' if k in (p.objectives or []) }}><span>{{ label }}</span></label>
-          {% endfor %}
+        <div class="fc-head">
+          <p class="np-lbl">What matters most to you? <em>made for your industry and goal · pick as many as you like</em></p>
+          <button type="button" class="fc-ask" id="fc-ask" data-url="{{ url_for('projects.focus_suggest') }}"><span class="fc-ask-i"></span><span class="fc-ask-t">Suggest for my market</span></button>
         </div>
+        <div class="np-tiles" id="fc-prio" aria-live="polite"></div>
+        <div class="fc-add" data-for="prio">
+          <input type="text" placeholder="Add your own, e.g. Delivery times" maxlength="60">
+          <button type="button" class="np-add">+ Add</button>
+        </div>
+        <input type="hidden" name="focus_json" id="focus_json" value="{{ focus|tojson|forceescape }}">
         <label class="np-f full" style="margin-top:18px"><span>Anything we should know? <em>optional</em></span>
           <textarea id="context" name="context" rows="2" placeholder="We launch a cheaper line in January; a competitor had a product recall last month">{{ p.context or '' }}</textarea></label>
       </div>
@@ -81,11 +85,12 @@
         <h2>What words should we listen for?</h2>
         <label class="np-f full"><span>Words and phrases, separated by commas <em>English or French</em></span>
           <input type="text" id="keywords" name="keywords" value="{{ p.keywords|join(', ') }}" placeholder="running shoes, trail, carbon plate, marathon" required></label>
-        <p class="np-lbl">Topics you care about</p>
-        <div class="np-chips">
-          {% for k, label in topics.items() %}
-          <label class="np-chip"><input type="checkbox" name="topics" value="{{ k }}" {{ 'checked' if k in p.topics }}><span>{{ label }}</span></label>
-          {% endfor %}
+        <p class="np-lbl">Topics you care about <em>each topic comes with the words we look for, in English and French</em></p>
+        <div class="np-chips fc-topics" id="fc-topics" aria-live="polite"></div>
+        <div class="fc-add" data-for="topic">
+          <input type="text" placeholder="Add a topic, e.g. Roaming" maxlength="40">
+          <input type="text" class="fc-words" placeholder="its words: roaming, itinérance, abroad…">
+          <button type="button" class="np-add">+ Add</button>
         </div>
       </div>
     </section>
@@ -140,9 +145,10 @@
 </form>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/focus.js') }}"></script>
 <script>
 (function () {
-  var PAL = ['#2F6FDB', '#16A085', '#8E5BD8', '#D99A1E', '#C0392B', '#5B6476', '#1F9BB8'];
+  var PAL = ['#12A27E', '#E0912B', '#8A5CD6', '#D9475A', '#5D6B7E', '#2BA9C9', '#B08A2E'];
   var box = document.getElementById('comps');
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function bindRow(row) { row.querySelector('button').onclick = function () { row.remove(); preview(); }; }

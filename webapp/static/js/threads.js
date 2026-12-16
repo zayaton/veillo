@@ -1,7 +1,7 @@
 /* "Threads" background: animated signal lines drawn by a WebGL fragment shader.
    Our plain-WebGL take on the React Bits "Threads" background (React + OGL there): no library,
    one full-screen triangle, the GPU computes every pixel. The lines bend toward the mouse.
-   Usage: <canvas class="threads" data-color="228,87,46"></canvas>  then Veillo.threads(canvas) */
+   Usage: <canvas class="threads" data-color="18,162,126"></canvas>  then Veillo.threads(canvas) */
 (function () {
   var VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
   var FRAG = [
@@ -53,7 +53,7 @@
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var U = {};
     ['res', 't', 'mouse', 'col', 'amp'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
-    var rgb = (canvas.dataset.color || '228,87,46').split(',').map(function (x) { return +x / 255; });
+    var rgb = (canvas.dataset.color || '18,162,126').split(',').map(function (x) { return +x / 255; });
     gl.uniform3f(U.col, rgb[0], rgb[1], rgb[2]);
     gl.uniform1f(U.amp, parseFloat(canvas.dataset.amp || '0.55'));
     gl.enable(gl.BLEND);

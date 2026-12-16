@@ -1,5 +1,6 @@
 """Reddit (official API, JSON). Since 2023 Reddit refuses anonymous bots, so this connector needs a
-free "script" app: https://www.reddit.com/prefs/apps  ->  REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET in .env.
+free "script" app: https://www.reddit.com/prefs/apps. The expert pastes its id + secret on the
+"Connected accounts" page (REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET in .env as a fallback).
 
 OAuth2 "client credentials" flow (application-only, read-only):
     POST https://www.reddit.com/api/v1/access_token   grant_type=client_credentials   -> bearer token
@@ -7,19 +8,18 @@ OAuth2 "client credentials" flow (application-only, read-only):
 One post = title + text; engagement = score + number of comments.
 """
 import datetime as dt
-import os
-
 import requests
 
 from pipeline import config
+from pipeline.sources import keys
 from pipeline.sources.common import doc, entities, get_json, since
 
 UA = "python:veillo-ci:1.0 (educational competitive-intelligence project)"
 
 
-def _token():
+def _token(k):
     r = requests.post("https://www.reddit.com/api/v1/access_token",
-                      auth=(os.environ["REDDIT_CLIENT_ID"], os.environ["REDDIT_CLIENT_SECRET"]),
+                      auth=(k["client_id"], k["client_secret"]),
                       data={"grant_type": "client_credentials"}, headers={"User-Agent": UA},
                       timeout=config.REQUEST_TIMEOUT)
     r.raise_for_status()
@@ -29,7 +29,10 @@ def _token():
 def collect(project, ctx):
     days = ctx.get("days", 183)
     window = "week" if days <= 7 else "month" if days <= 31 else "year"
-    headers = {"Authorization": f"bearer {_token()}", "User-Agent": UA}
+    k = keys.key(ctx, "reddit")
+    if not k:
+        raise RuntimeError("no Reddit key: connect Reddit on the Connected accounts page")
+    headers = {"Authorization": f"bearer {_token(k)}", "User-Agent": UA}
     cutoff = since(days).timestamp()
     out, seen = [], set()
     for name, aliases, _ in entities(project):
