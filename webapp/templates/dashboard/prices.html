@@ -30,6 +30,16 @@
   </div>
 </div>
 
+{% if value_map %}
+<div class="panel" style="margin-bottom:16px">
+  <div class="ph"><h3>Value for money: price vs what people think</h3>{{ tip('Each bubble is a brand. Left = cheaper, right = more expensive (yours = 100). Up = people speak well of it, down = badly. Bubble size = how much it is talked about. Top-left is the best place to be.') }}</div>
+  <div class="pb">
+    <div class="chart-box ins-box tall"><canvas id="ins-0"></canvas></div>
+    <p class="ins-text">{{ value_map_text }}</p>
+  </div>
+</div>
+{% endif %}
+
 {% if R.price_matches %}
 <div class="panel" style="margin-bottom:16px">
   <div class="ph"><h3>Similar products, side by side</h3>{{ tip('Your products next to competitor products with a similar name.') }}</div>
@@ -67,5 +77,13 @@
     </table>
   </div>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if value_map %}
+<script>window.INSIGHTS = [{{ {'type': 'bubble', 'data': value_map}|tojson }}];</script>
+<script src="{{ url_for('static', filename='js/vendor/chartjs-plugin-datalabels.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/insights.js') }}"></script>
 {% endif %}
 {% endblock %}

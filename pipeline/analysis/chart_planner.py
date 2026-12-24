@@ -360,6 +360,25 @@ def ds_price_index(R, C, ctype, entity):
                 None, f"Median price vs {C['company']} (%)")
 
 
+def ds_value_map(R, C, ctype, entity):
+    """Value for money: how expensive each brand is (x) vs what people think of it (y).
+
+    Crosses two tables Spark job 2 already computed: price_index (typical price, the company = 100)
+    and share_of_voice (opinion balance, bubble = how much each brand is talked about).
+    Top-left = cheaper and well liked; bottom-right = more expensive and less liked."""
+    pi = {r["entity"]: r for r in (R.get("price_index") or []) if r.get("index_vs_company") is not None}
+    sov = {r["entity"]: r for r in (R.get("share_of_voice") or []) if r.get("net_sentiment") is not None}
+    ents = [e for e in C["entities"] if e in pi and e in sov]
+    if len(ents) < 2:
+        return None
+    biggest = max(sov[e]["mentions"] for e in ents) or 1
+    return {"shape": "xy", "x_label": f"Typical price ({C['company']} = 100)", "y_label": "Opinion balance (-100 … +100)",
+            "x_unit": "", "y_unit": "", "x_decimals": 0, "y_decimals": 0, "r_label": "articles and posts",
+            "points": [{"label": e, "x": _num(pi[e]["index_vs_company"], 0), "y": _op(sov[e]["net_sentiment"]),
+                        "r": 6 + 18 * (sov[e]["mentions"] / biggest) ** 0.5, "size": sov[e]["mentions"],
+                        "products": pi[e].get("products"), "color": C["colors"].get(e, "#8A8FA0")} for e in ents]}
+
+
 def ds_price_discount(R, C, ctype, entity):
     p, cur = _prices(R)
     p = [r for r in p if r.get("discount_pct")]
@@ -573,6 +592,7 @@ DATASETS = {
     "topic_profile": ("The subjects one brand is talked about for", ["polar", "donut"], ds_topic_profile, True),
     "price_range": ("Lowest / typical / highest product price per brand", ["range"], ds_price_range, False),
     "price_index": ("Typical price of each brand compared with yours (% above or below)", ["diverging", "bar_h"], ds_price_index, False),
+    "value_map": ("Value for money: typical price of each brand (yours = 100) vs its opinion balance -100..+100, bubble = articles and posts", ["bubble", "scatter"], ds_value_map, False),
     "price_discount": ("Products: price vs discount %", ["scatter"], ds_price_discount, False),
     "price_distribution": ("How many products in each price band, per brand", ["histogram"], ds_price_distribution, False),
     "price_matches": ("Similar products: the company's price vs the competitor's price", ["dumbbell"], ds_price_matches, False),
@@ -598,7 +618,7 @@ DEFAULT_ORDER = [
     ("sov_share", "donut"), ("positioning", "bubble"), ("sentiment_split", "stacked_100"),
     ("mentions_weekly", "area"), ("channels", "bar_h"), ("social_reach", "stacked_100"),
     ("public_interest", "line"), ("aspect_heatmap", "heatmap"), ("topic_mix", "radar"), ("countries", "treemap"),
-    ("price_range", "range"), ("net_sentiment", "diverging"), ("sentiment_weekly", "line"),
+    ("price_range", "range"), ("value_map", "bubble"), ("net_sentiment", "diverging"), ("sentiment_weekly", "line"),
     ("rising_keywords", "bar_h"), ("sources", "treemap"), ("price_drops", "dumbbell"),
     ("price_matches", "dumbbell"), ("price_discount", "scatter"), ("price_distribution", "histogram"),
     ("topic_profile", "polar"), ("momentum", "diverging"), ("topic_sentiment", "heatmap"),

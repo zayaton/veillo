@@ -61,6 +61,32 @@
   </div>
 </div>
 {% block content %}{% endblock %}
+
+{# "Ask Veillo": the chat assistant, on every dashboard tab (assistant.js) #}
+<button type="button" class="ask-fab" id="ask-open" aria-controls="ask-panel" aria-expanded="false">
+  <span class="ask-dot"></span> Ask Veillo
+</button>
+<aside class="ask-panel" id="ask-panel" aria-label="Ask Veillo" hidden
+       data-url="{{ url_for('dashboard.ask', pid=p._id, run=request.args.get('run')) }}">
+  <div class="ask-head">
+    <div><b>Ask Veillo</b><span>Answers from this update's numbers only</span></div>
+    <button type="button" class="ask-x" id="ask-close" aria-label="Close">×</button>
+  </div>
+  <div class="ask-log" id="ask-log" aria-live="polite">
+    <div class="ask-msg bot"><p>Hi! Ask me anything about <b>{{ company }}</b> and its competitors in this update: I read the results computed by Spark and answer in plain words.</p></div>
+  </div>
+  <div class="ask-sugg" id="ask-sugg">
+    <button type="button">Summarise this update in 5 points</button>
+    <button type="button">What should {{ company }} improve first?</button>
+    <button type="button">Who is cheaper, and do people find it worth the price?</button>
+    <button type="button">Explain the alerts</button>
+    <button type="button">Write a short email to my manager about this week</button>
+  </div>
+  <form class="ask-form" id="ask-form">
+    <textarea id="ask-input" rows="1" maxlength="600" placeholder="Ask a question… (Enter to send)"></textarea>
+    <button class="btn primary sm" type="submit">Send</button>
+  </form>
+</aside>
 {% endblock %}
 
 {% block scripts %}
@@ -75,5 +101,6 @@
 </script>
 <script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
 {% block extra_scripts %}{% endblock %}
 {% endblock %}

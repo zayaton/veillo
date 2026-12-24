@@ -29,12 +29,18 @@ keywords, region, languages, time range, alert rules) and chooses the websites t
 Requirements: Docker Desktop (give it at least 8 GB of RAM), internet access.
 
 ```bash
-cd src
+git clone https://github.com/zayaton/veillo.git
+cd veillo                       # every command runs from this folder (there is no src/ folder)
 cp .env.example .env            # then put any long random string in SECRET_KEY
                                 # and your own free Groq key in GROQ_API_KEY (console.groq.com)
 docker compose up -d --build    # first build: ~10 min (Spark image + spaCy models)
-docker compose exec worker python3 -m training.train_sentiment   # once: trains the 2 sentiment models (~3 min)
 ```
+
+The 2 sentiment models are already in `models/`. To train them again (~3 min):
+`docker compose exec worker python3 -m training.train_sentiment`.
+
+Without a Groq key everything works except the AI parts: the Insights tab shows a fixed set of charts and the
+**Ask Veillo** chat explains how to add the key. After changing `.env`, run `docker compose up -d` again.
 
 Open **http://localhost:5000**, create an account, create a project, pick the URLs, click **Launch analysis**.
 
@@ -144,7 +150,7 @@ World map shapes: Natural Earth (public domain), via world-atlas.
 ## Project structure
 
 ```
-src/
+veillo/
 ├── docker-compose.yml, Dockerfile, hadoop.env, requirements.txt, .env.example
 ├── webapp/        Flask website: auth, projects, dashboard, exports, templates, CSS/JS
 ├── pipeline/      the kitchen
@@ -153,7 +159,7 @@ src/
 │   ├── acquisition/   politeness, BFS crawler, sitemap, scraper, products (JSON-LD), news RSS
 │   ├── sources/       one connector per source (GDELT, YouTube, Reddit, Mastodon, PDF, SEC...) + file parsers
 │   ├── processing/    Spark job 1 + nlp/ (language, preprocess, sentiment, entities)
-│   └── analysis/      Spark job 2 (Spark SQL) + SWOT rules + alert rules
+│   └── analysis/      Spark job 2 (Spark SQL) + SWOT rules + alert rules + Groq chart planner + assistant (chat)
 ├── storage/       hdfs.py, mongo.py, schemas.py (the data contract)
 ├── training/      train_sentiment.py (TF-IDF + logistic regression, VADER baseline)
 ├── models/        trained models + metrics.json
