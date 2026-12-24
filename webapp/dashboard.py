@@ -3,7 +3,7 @@
 The results were computed by Spark job 2 and copied into MongoDB `results` (one document per table),
 so a page load is a couple of small MongoDB reads, not a Spark job.
 """
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from pipeline.analysis import focus
@@ -63,6 +63,8 @@ def tab(pid, tab):
         extra.update(insights_context(project, R, ctx))
     if tab == "channels":
         extra.update(channels_context(R, ctx))
+    if tab == "prices":
+        extra.update(value_map_context(R, ctx))
     if tab == "overview":
         sov = R.get("share_of_voice", [])
         extra["company_row"] = next((r for r in sov if r["entity"] == ctx["company"]), None)
@@ -109,6 +111,29 @@ def channels_context(R, ctx):
                           "mapNames": MAP_NAMES}}
 
 
+def value_map_context(R, ctx):
+    """The value-for-money map of the Prices tab (price index x opinion), with a one-line reading.
+    The sentence is written by the code from the numbers, not by the LLM."""
+    from pipeline.analysis import chart_planner
+    C = {"company": ctx["company"], "entities": ctx["entities"], "colors": ctx["colors"]}
+    data = chart_planner.ds_value_map(R, C, "bubble", None)
+    if not data:
+        return {"value_map": None}
+    me = next((p for p in data["points"] if p["label"] == ctx["company"]), None)
+    parts = []
+    for p in data["points"]:
+        if me is None or p is me:
+            continue
+        price = "more expensive" if p["x"] > 105 else "cheaper" if p["x"] < 95 else "about the same price"
+        ratio = f" ({p['x'] / 100:.1f}× your price)" if p["x"] > 105 else ""
+        opinion = "better liked" if p["y"] > me["y"] + 5 else "less liked" if p["y"] < me["y"] - 5 else "about as well liked"
+        parts.append(f"{p['label']} is {price}{ratio} and {opinion} than you ({p['y']:+.0f} vs {me['y']:+.0f}).")
+    few = [p["label"] for p in data["points"] if (p.get("products") or 0) < 10]
+    if few:
+        parts.append(f"Few products read for {', '.join(few)}: add more of their shop pages for a firmer comparison.")
+    return {"value_map": data, "value_map_text": " ".join(parts)}
+
+
 def insights_context(project, R, ctx):
     """The chart plan of the run (chosen by Groq) + the real numbers of each chart (from Spark)."""
     from pipeline.analysis import chart_planner
@@ -139,6 +164,25 @@ def generate_insights(pid):
     if plan["source"] != "groq":
         flash("Groq could not be reached, so a fixed set of charts is shown. " + (plan.get("error") or ""), "error")
     return redirect(url_for("dashboard.tab", pid=pid, tab="insights", run=request.args.get("run")))
+
+
+@bp.route("/p/<pid>/ask", methods=["POST"])
+@login_required
+def ask(pid):
+    """The "Ask Veillo" chat: one question (+ the last messages) -> one answer written by Groq
+    from the results tables of the selected run. JSON in, JSON out (called by assistant.js)."""
+    from pipeline.analysis import assistant
+    project, run_id, R, ctx = load(pid)
+    body = request.get_json(silent=True) or {}
+    report = None
+    try:
+        rep = report_context(project, ctx, None, light=True)
+        if rep.get("report"):
+            report = {"period": rep["report"].get("label"), "highlights": [h["text"] for h in rep.get("highlights") or []]}
+    except Exception:          # the weekly report is a bonus: the assistant works without it
+        report = None
+    out = assistant.answer(project, R if run_id else {}, body.get("question"), body.get("history"), report)
+    return jsonify(out), (200 if "answer" in out else 503 if "Groq" in out.get("error", "") else 400)
 
 
 @bp.route("/p/<pid>/doc/<record_id>")
